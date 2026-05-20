@@ -1,0 +1,59 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": false,
+    "module": "esnext",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "src/*"
+      ],
+      "@modules/*": [
+        "src/modules/*"
+      ],
+      "@shared/*": [
+        "src/shared/*"
+      ],
+      "@layouts/*": [
+        "src/layouts/*"
+      ],
+      "@navigation/*": [
+        "src/navigation/*"
+      ],
+      "@api/*": [
+        "src/shared/api/*"
+      ],
+      "@store/*": [
+        "src/shared/store/*"
+      ],
+      "@theme/*": [
+        "src/shared/theme/*"
+      ],
+      "@hooks/*": [
+        "src/shared/hooks/*"
+      ],
+      "@utils/*": [
+        "src/shared/utils/*"
+      ],
+      "@components/*": [
+        "src/shared/components/*"
+      ],
+      "@portal/*": [
+        "portal/*"
+      ],
+      "@forms/*": [
+        "src/shared/forms/*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "babel.config.js",
+    "metro.config.js",
+    "jest.config.js"
+  ]
+}

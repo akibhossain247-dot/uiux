@@ -1,0 +1,136 @@
+import type { AuditEvent, CountryPolicy, Employee, LeaveBalance, LeaveRequest } from './types';
+
+const country = (
+  code: string,
+  name: string,
+  annual: number,
+  medical: number,
+  advCap: number,
+  maxDedPct: number,
+  legalRef: string,
+  tags: string[],
+  leaveTypeNames: Record<'annual' | 'medical' | 'unpaid', string> = {
+    annual: 'Annual Leave',
+    medical: 'Medical Leave',
+    unpaid: 'Unpaid Leave',
+  },
+  specialLeaveExamples: string[] = ['Sick Leave', 'Compassionate Leave', 'Maternity Leave'],
+): CountryPolicy => ({
+  code,
+  name,
+  annual,
+  medical,
+  unpaid: 30,
+  advCap,
+  maxDedPct,
+  maxTen: 10,
+  interestFree: maxDedPct <= 25,
+  legalRef,
+  tags,
+  leaveTypeNames,
+  specialLeaveExamples,
+  policyText: `${name} entitlement applies local statutory minimums, company carry-forward controls, and advance-leave deduction caps.`,
+});
+
+export const COUNTRIES: Record<string, CountryPolicy> = {
+  SG: country('SG', 'Singapore', 14, 14, 7, 25, 'MOM Employment Act', ['MOM Compliant', 'CPF Exempt', 'Default'], {
+    annual: 'Annual Leave',
+    medical: 'Sick Leave',
+    unpaid: 'Compassionate Leave',
+  }),
+  MY: country('MY', 'Malaysia', 12, 14, 6, 25, 'Employment Act 1955', ['EPF Aware', 'SOCSO'], {
+    annual: 'Annual Leave',
+    medical: 'Medical Leave',
+    unpaid: 'Unpaid Leave',
+  }),
+  ID: country('ID', 'Indonesia', 12, 12, 5, 20, 'Manpower Law', ['BPJS'], {
+    annual: 'Paid Leave',
+    medical: 'Sick Leave',
+    unpaid: 'Leave Without Pay',
+  }),
+  TH: country('TH', 'Thailand', 10, 30, 5, 20, 'Labour Protection Act', ['Social Security']),
+  PH: country('PH', 'Philippines', 15, 15, 6, 20, 'Labor Code', ['SSS']),
+  VN: country('VN', 'Vietnam', 12, 30, 5, 20, 'Labour Code', ['SI Compliant']),
+  IN: country('IN', 'India', 18, 12, 7, 25, 'Shops and Establishments', ['PF Aware'], {
+    annual: 'Earned Leave',
+    medical: 'Sick Leave',
+    unpaid: 'LOP',
+  }, ['Sick Leave', 'Maternity Leave', 'Casual Leave']),
+  BD: country('BD', 'Bangladesh', 18, 14, 6, 25, 'Bangladesh Labour Act', ['Festival Leave']),
+  LK: country('LK', 'Sri Lanka', 14, 7, 5, 20, 'Shop and Office Act', ['EPF Aware']),
+  NP: country('NP', 'Nepal', 18, 12, 5, 20, 'Labour Act', ['SSF']),
+  CN: country('CN', 'China', 10, 10, 5, 20, 'Labour Contract Law', ['Social Insurance']),
+  HK: country('HK', 'Hong Kong', 14, 14, 6, 25, 'Employment Ordinance', ['MPF']),
+  JP: country('JP', 'Japan', 20, 10, 7, 20, 'Labour Standards Act', ['Health Insurance']),
+  KR: country('KR', 'South Korea', 15, 10, 6, 20, 'Labor Standards Act', ['NPS']),
+  AU: country('AU', 'Australia', 20, 10, 8, 25, 'Fair Work Act', ['Superannuation']),
+  NZ: country('NZ', 'New Zealand', 20, 10, 8, 25, 'Holidays Act', ['ACC']),
+  AE: country('AE', 'United Arab Emirates', 30, 15, 10, 30, 'UAE Labour Law', ['WPS']),
+  SA: country('SA', 'Saudi Arabia', 21, 30, 8, 25, 'Saudi Labour Law', ['GOSI']),
+  QA: country('QA', 'Qatar', 21, 14, 8, 25, 'Qatar Labour Law', ['WPS']),
+  US: country('US', 'United States', 15, 10, 7, 25, 'Company PTO Policy', ['FMLA Aware']),
+  CA: country('CA', 'Canada', 15, 10, 7, 25, 'Employment Standards', ['EI']),
+  GB: country('GB', 'United Kingdom', 28, 10, 8, 25, 'Working Time Regulations', ['NI'], {
+    annual: 'Holiday Leave',
+    medical: 'Sick Leave',
+    unpaid: 'Compassionate Leave',
+  }, ['Sick Leave', 'Maternity Leave', 'Compassionate Leave']),
+  IE: country('IE', 'Ireland', 20, 10, 7, 25, 'Organisation of Working Time Act', ['PRSI']),
+  FR: country('FR', 'France', 25, 10, 8, 25, 'Code du Travail', ['Social Security']),
+  DE: country('DE', 'Germany', 24, 10, 8, 25, 'Federal Leave Act', ['Statutory Insurance']),
+  NL: country('NL', 'Netherlands', 20, 10, 7, 25, 'Dutch Civil Code', ['UWV']),
+  ES: country('ES', 'Spain', 22, 10, 7, 25, 'Workers Statute', ['Social Security']),
+  IT: country('IT', 'Italy', 22, 10, 7, 25, 'Civil Code', ['INPS']),
+  SE: country('SE', 'Sweden', 25, 10, 8, 25, 'Annual Leave Act', ['Social Insurance']),
+  NO: country('NO', 'Norway', 25, 10, 8, 25, 'Holiday Act', ['NAV']),
+  DK: country('DK', 'Denmark', 25, 10, 8, 25, 'Holiday Act', ['ATP']),
+  FI: country('FI', 'Finland', 24, 10, 8, 25, 'Annual Holidays Act', ['KELA']),
+  CH: country('CH', 'Switzerland', 20, 10, 7, 25, 'Code of Obligations', ['AHV']),
+  AT: country('AT', 'Austria', 25, 10, 8, 25, 'Vacation Act', ['Social Insurance']),
+  BE: country('BE', 'Belgium', 20, 10, 7, 25, 'Annual Holidays Act', ['ONSS']),
+  PL: country('PL', 'Poland', 26, 10, 8, 25, 'Labour Code', ['ZUS']),
+  CZ: country('CZ', 'Czech Republic', 20, 10, 7, 25, 'Labour Code', ['CSSZ']),
+  ZA: country('ZA', 'South Africa', 21, 10, 7, 25, 'Basic Conditions Act', ['UIF']),
+  KE: country('KE', 'Kenya', 21, 10, 7, 25, 'Employment Act', ['NSSF']),
+  NG: country('NG', 'Nigeria', 12, 10, 5, 20, 'Labour Act', ['Pension']),
+  EG: country('EG', 'Egypt', 21, 10, 7, 25, 'Labour Law', ['Social Insurance']),
+  BR: country('BR', 'Brazil', 30, 10, 10, 30, 'CLT', ['FGTS']),
+  MX: country('MX', 'Mexico', 12, 10, 6, 25, 'Federal Labour Law', ['IMSS']),
+  AR: country('AR', 'Argentina', 14, 10, 6, 25, 'Employment Contract Law', ['ANSES']),
+  CL: country('CL', 'Chile', 15, 10, 6, 25, 'Labour Code', ['AFP']),
+  TR: country('TR', 'Turkey', 14, 10, 6, 25, 'Labour Law', ['SGK']),
+};
+
+export const EMPLOYEES: Employee[] = [
+  { id: 'EMP-001', name: 'Alicia Tan', countryCode: 'SG', department: 'Operations', designation: 'Project Coordinator', status: 'Active', role: 'Employee', supervisorId: 'EMP-010', tenure: 2.4, avatarTone: '#2563EB' },
+  { id: 'EMP-002', name: 'Raj Kumar', countryCode: 'IN', department: 'Engineering', designation: 'Site Engineer', status: 'Active', role: 'Employee', supervisorId: 'EMP-010', tenure: 4.2, avatarTone: '#059669' },
+  { id: 'EMP-003', name: 'Sarah Lim', countryCode: 'SG', department: 'Finance', designation: 'Account Executive', status: 'Probation', role: 'Employee', supervisorId: 'EMP-011', tenure: 0.8, avatarTone: '#7C3AED' },
+  { id: 'EMP-004', name: 'Nur Aisyah', countryCode: 'MY', department: 'HR', designation: 'HR Executive', status: 'Active', role: 'HR Manager', supervisorId: 'EMP-012', tenure: 5.1, avatarTone: '#D97706' },
+  { id: 'EMP-005', name: 'Chen Wei', countryCode: 'CN', department: 'Warehouse', designation: 'Inventory Lead', status: 'Active', role: 'Employee', supervisorId: 'EMP-010', tenure: 3.5, avatarTone: '#0891B2' },
+  { id: 'EMP-010', name: 'Daniel Wong', countryCode: 'SG', department: 'Operations', designation: 'Supervisor', status: 'Active', role: 'Supervisor', tenure: 7.5, avatarTone: '#C9A227' },
+  { id: 'EMP-011', name: 'Priya Nair', countryCode: 'SG', department: 'Finance', designation: 'Supervisor', status: 'Active', role: 'Supervisor', tenure: 6.3, avatarTone: '#DC2626' },
+  { id: 'EMP-012', name: 'Grace Ho', countryCode: 'SG', department: 'HR', designation: 'HR Manager', status: 'Active', role: 'HR Manager', tenure: 9.2, avatarTone: '#059669' },
+  { id: 'EMP-099', name: 'Administrator', countryCode: 'SG', department: 'Leadership', designation: 'Admin', status: 'Active', role: 'Admin', tenure: 10, avatarTone: '#C9A227' },
+];
+
+export const BALANCES: LeaveBalance[] = [
+  { employeeId: 'EMP-001', annualUsed: 4, medicalUsed: 1, unpaidUsed: 0, carryForward: 3, carryForwardExpiry: '2026-03-31' },
+  { employeeId: 'EMP-002', annualUsed: 7, medicalUsed: 2, unpaidUsed: 0, carryForward: 1, carryForwardExpiry: '2026-03-31' },
+  { employeeId: 'EMP-003', annualUsed: 2, medicalUsed: 0, unpaidUsed: 1, carryForward: 0, carryForwardExpiry: '2026-03-31' },
+  { employeeId: 'EMP-004', annualUsed: 6, medicalUsed: 1, unpaidUsed: 0, carryForward: 2, carryForwardExpiry: '2026-03-31' },
+  { employeeId: 'EMP-005', annualUsed: 3, medicalUsed: 4, unpaidUsed: 0, carryForward: 4, carryForwardExpiry: '2026-03-31' },
+];
+
+export const LEAVE_REQUESTS: LeaveRequest[] = [
+  { id: 'LV-26018', employeeId: 'EMP-001', leaveType: 'annual', requestedDays: 3, from: '2026-05-18', to: '2026-05-20', countryCode: 'SG', status: 'pending_supervisor', stage: 1, reason: 'Family travel', submittedAt: '2026-05-08 09:12', updatedAt: '2026-05-08 09:12', approvalChain: { supervisorId: 'EMP-010', hrId: 'EMP-012', adminId: 'EMP-099' } },
+  { id: 'LV-26017', employeeId: 'EMP-002', leaveType: 'medical', requestedDays: 2, from: '2026-05-13', to: '2026-05-14', countryCode: 'IN', status: 'pending_hr', stage: 2, reason: 'Medical review', submittedAt: '2026-05-07 14:30', updatedAt: '2026-05-08 10:20', approvalChain: { supervisorId: 'EMP-010', hrId: 'EMP-012', adminId: 'EMP-099' } },
+  { id: 'LV-26016', employeeId: 'EMP-005', leaveType: 'annual', requestedDays: 5, from: '2026-06-03', to: '2026-06-07', countryCode: 'CN', status: 'pending_admin', stage: 3, reason: 'Home visit', submittedAt: '2026-05-06 11:10', updatedAt: '2026-05-08 08:45', approvalChain: { supervisorId: 'EMP-010', hrId: 'EMP-012', adminId: 'EMP-099' } },
+  { id: 'LV-26015', employeeId: 'EMP-003', leaveType: 'unpaid', requestedDays: 1, from: '2026-05-16', to: '2026-05-16', countryCode: 'SG', status: 'rejected', stage: 2, reason: 'Personal appointment', rejectReason: 'Probation blackout week', submittedAt: '2026-05-05 15:22', updatedAt: '2026-05-06 13:05', approvalChain: { supervisorId: 'EMP-011', hrId: 'EMP-012', adminId: 'EMP-099' } },
+  { id: 'LV-26014', employeeId: 'EMP-004', leaveType: 'annual', requestedDays: 2, from: '2026-05-22', to: '2026-05-23', countryCode: 'MY', status: 'approved', stage: 3, reason: 'Childcare', submittedAt: '2026-05-04 10:15', updatedAt: '2026-05-07 18:12', approvalChain: { supervisorId: 'EMP-012', hrId: 'EMP-012', adminId: 'EMP-099' } },
+];
+
+export const AUDIT_LOG: AuditEvent[] = [
+  { id: 'AUD-8810', actorRole: 'Admin', actorName: 'Administrator', action: 'Approved LV-26014 and deducted balance', reason: 'Final stage cleared', timestamp: '2026-05-07 18:12' },
+  { id: 'AUD-8809', actorRole: 'HR Manager', actorName: 'Grace Ho', action: 'Rejected LV-26015', reason: 'Probation blackout week', timestamp: '2026-05-06 13:05' },
+  { id: 'AUD-8808', actorRole: 'Supervisor', actorName: 'Daniel Wong', action: 'Advanced LV-26017 to HR review', reason: 'Medical certificate attached', timestamp: '2026-05-08 10:20' },
+];

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"D:\\\\ict2\\\\New folder\" -Filter package.json -Recurse -File -Depth 1)",
+      "Bash(Select-Object -First 1 -ExpandProperty FullName)"
+    ]
+  }
+}
