@@ -8,8 +8,9 @@ import {
   StatusBar,
   Animated,
   TextInput,
+  Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { C, F } from '@/shared/theme/tokens';
 import { useAuth } from '@portal/context/AuthContext';
 import {
@@ -20,7 +21,6 @@ import {
   ErrorBar,
   TrustStrip,
   VersionChip,
-  Orb,
   useOrbPulse,
   ShieldIcon,
   Divider,
@@ -31,14 +31,19 @@ import AuthLayout from './AuthLayout';
  * ─────────────────────────────────────────────────────────────
  * OTPVerification.tsx  —  S&P Group Portal
  * 2FA / MFA verification. Fully responsive 5-breakpoint.
+ * Integrates with real registration flow.
  * ─────────────────────────────────────────────────────────────
  */
 
 export default function OTPVerification() {
   const router = useRouter();
-  const { verifyOTP } = useAuth();
+  const params = useLocalSearchParams();
+  const { verifyOTP, register, resendOtp } = useAuth();
   const resp = useResponsive();
-  const { r, showSplit } = resp;
+  const { r, showSplit, width } = resp;
+
+  const email = params.email as string;
+  const registrationDataRaw = params.registrationData as string;
 
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const [isLoading, setIsLoading] = useState(false);
@@ -86,29 +91,54 @@ export default function OTPVerification() {
     setIsLoading(true);
     setError('');
     try {
-      await verifyOTP(fullCode);
-    } catch (err) {
-      setError('Invalid verification code. Please try again.');
+      // 1. Verify OTP
+      await verifyOTP(email, fullCode);
+
+      // 2. If it was a registration flow, complete registration
+      if (registrationDataRaw) {
+        const userData = JSON.parse(registrationDataRaw);
+        await register(userData);
+        // register() redirects to /login on success
+      } else {
+        // Handle other flows (e.g. login 2FA, password reset)
+        router.replace('/(portal)/dashboard');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Verification failed. Please try again.');
       setIsLoading(false);
       shakeAnim.shake();
     }
-  }, [code, verifyOTP, shakeAnim]);
+  }, [code, email, registrationDataRaw, verifyOTP, register, shakeAnim, router]);
 
-  const pad = r(22, 30, 40, 48, 56);
+  const handleResend = async () => {
+    try {
+      await resendOtp(email);
+      setTimer(59);
+      setError('');
+    } catch (err: any) {
+      setError(err.message || 'Failed to resend code');
+    }
+  };
+
+  const padH = r(22, 30, 40, 48, 56);
+  const padV = r(20, 24, 28, 32, 40);
   const maxW = r(340, 380, 400, 440, 480);
-  const titleSz = r(30, 34, 38, 42, 48);
-  const subSz = r(13, 13, 14, 14, 15);
-  const otpSize = r(46, 50, 54, 58, 62);
-  const btnH = r(52, 54, 56, 58, 62);
+  const titleSz = r(26, 30, 34, 38, 42);
+  const subSz = r(12, 13, 14, 14, 15);
+  const otpSize = r(42, 48, 52, 56, 60);
+  const btnH = r(48, 52, 54, 56, 60);
   const labelFt = r(10, 10, 11, 11, 11);
   const optFt = r(12, 12, 13, 13, 14);
   const radius = r(10, 11, 12, 13, 14);
+
+  const isWeb = Platform.OS === 'web';
+  const innerWidth = isWeb ? Math.min(width * 0.9, maxW) : '100%';
 
   return (
     <AuthLayout>
       <StatusBar barStyle="light-content" />
       <ScrollView
-        contentContainerStyle={[root.scroll, { padding: pad }]}
+        contentContainerStyle={root.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -116,6 +146,7 @@ export default function OTPVerification() {
           style={[
             root.inner,
             {
+              width: innerWidth,
               maxWidth: maxW,
               opacity: entrance.opacity,
               transform: [{ translateY: entrance.translateY }, { scale: entrance.scale }],
@@ -129,7 +160,7 @@ export default function OTPVerification() {
 
           <Text style={[frm.title, { fontSize: titleSz }]}>{'Verify\naccess.'}</Text>
           <Text style={[frm.subtitle, { fontSize: subSz }]}>
-            We've sent a security code to your registered device. Enter the 6-digit code below.
+            We've sent a security code to <Text style={{ color: C.gold }}>{email || 'your email'}</Text>. Enter the 6-digit code below.
           </Text>
 
           <TrustStrip fontSize={labelFt} />
@@ -151,7 +182,7 @@ export default function OTPVerification() {
               >
                 <TextInput
                   ref={ref => (inputRefs.current[i] = ref)}
-                  style={[frm.otpInput, { fontSize: r(20, 22, 24, 26, 28), color: C.white }]}
+                  style={[frm.otpInput, { fontSize: r(18, 20, 22, 24, 26), color: C.white }]}
                   keyboardType="number-pad"
                   maxLength={1}
                   value={digit}
@@ -161,6 +192,7 @@ export default function OTPVerification() {
                   onBlur={() => setFocused(null)}
                   editable={!isLoading}
                   selectionColor={C.gold}
+                  {...(isWeb ? { outlineStyle: 'none' } as any : {})}
                 />
               </View>
             ))}
@@ -170,12 +202,12 @@ export default function OTPVerification() {
 
           <AuthButton
             onPress={handleVerify}
-            title="Verify access"
+            title={registrationDataRaw ? "Complete Registration" : "Verify access"}
             isLoading={isLoading}
-            loadingTitle="Verifying..."
+            loadingTitle="Processing..."
             height={btnH}
             radius={radius}
-            fontSize={r(13, 13, 14, 14, 15)}
+            fontSize={r(12, 13, 13, 14, 15)}
           />
 
           <View style={frm.resendRow}>
@@ -183,7 +215,7 @@ export default function OTPVerification() {
             {timer > 0 ? (
               <Text style={[frm.timer, { fontSize: optFt }]}>Resend in {timer}s</Text>
             ) : (
-              <TouchableOpacity onPress={() => setTimer(59)}>
+              <TouchableOpacity onPress={handleResend}>
                 <Text style={[frm.resendLink, { fontSize: optFt }]}>Resend Code</Text>
               </TouchableOpacity>
             )}
@@ -191,8 +223,8 @@ export default function OTPVerification() {
 
           <Divider />
 
-          <TouchableOpacity onPress={() => router.back()} style={frm.backBtn}>
-            <Text style={[frm.backText, { fontSize: optFt }]}>← Back to login</Text>
+          <TouchableOpacity onPress={() => router.push('/(auth)/register')} style={frm.backBtn}>
+            <Text style={[frm.backText, { fontSize: optFt }]}>← Back to registration</Text>
           </TouchableOpacity>
 
           <VersionChip fontSize={r(9, 10, 10, 11)} />
@@ -215,7 +247,7 @@ const frm = StyleSheet.create({
   
   otpRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
   otpBox: { borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  otpInput: { fontFamily: F.sansBold, textAlign: 'center', width: '100%', height: '100%' },
+  otpInput: { fontFamily: F.sansBold, textAlign: 'center', width: '100%', height: '100%', padding: 0 },
 
   resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 18 },
   resendText: { fontFamily: F.sans, color: C.muted },

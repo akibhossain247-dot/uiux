@@ -35,7 +35,8 @@ if (Platform.OS === 'web' && typeof window === 'undefined') {
   console.warn = (...args) => {
     if (
       typeof args[0] === 'string' && 
-      args[0].includes('style.resizeMode is deprecated')
+      (args[0].includes('style.resizeMode is deprecated') ||
+       args[0].includes('"shadow*" style props are deprecated'))
     ) {
       return;
     }

@@ -25,7 +25,7 @@ export default function PortalSidebarWrapper({
     if ((state.menuModules.length === 0 || !hasCurrentLeaveMenu) && !state.isLoadingMenu) {
       state.fetchMenuModules();
     }
-  }, [state]);
+  }, [state.menuModules.length, state.isLoadingMenu]);
 
   if (state.isLoadingMenu) {
     return (

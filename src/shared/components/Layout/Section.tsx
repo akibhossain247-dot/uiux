@@ -27,7 +27,7 @@ export default function Section({
   style 
 }: SectionProps) {
   const responsive = useResponsive();
-  const paddingVertical = spaced ? (responsive.isMobile ? 60 : responsive.isTablet ? 80 : 100) : 0;
+  const paddingVertical = spaced ? (responsive.isMobile ? 40 : responsive.isTablet ? 60 : 80) : 0;
 
   return (
     <View style={[

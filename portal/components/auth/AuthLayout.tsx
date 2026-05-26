@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Dimensions,
   Platform,
   KeyboardAvoidingView,
   Animated,
@@ -15,9 +14,10 @@ import {
   SafeAreaView,
   useWindowDimensions,
 } from 'react-native';
+import { usePortalResponsive } from '@portal/hooks/usePortalResponsive';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TOKENS
+// TOKENS — local auth-screen palette (dark navy background)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const C = {
@@ -48,39 +48,6 @@ const F = {
   sansBold: Platform.select({ ios: 'System', android: 'Roboto-Bold', default: 'System' }),
   mono: Platform.select({ ios: 'Courier New', android: 'monospace', default: 'Courier New' }),
 } as const;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// RESPONSIVE HOOK
-// ─────────────────────────────────────────────────────────────────────────────
-
-type ResponsiveBreakpoint = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-
-function useResponsive() {
-  const { width, height } = useWindowDimensions();
-
-  const bp: ResponsiveBreakpoint =
-    width >= 1280 ? 'xl' :
-      width >= 1024 ? 'lg' :
-        width >= 768 ? 'md' :
-          width >= 480 ? 'sm' : 'xs';
-
-  const isMobile = bp === 'xs' || bp === 'sm';
-  const isTablet = bp === 'md';
-  const isDesktop = bp === 'lg' || bp === 'xl';
-  const showSplit = !isMobile;
-  const isLandscape = width > height;
-
-  /** Pick value by breakpoint. Falls back left if not provided. */
-  function r(xs: number, sm?: number, md?: number, lg?: number, xl?: number): number {
-    if (bp === 'xl' && xl !== undefined) return xl;
-    if ((bp === 'xl' || bp === 'lg') && lg !== undefined) return lg;
-    if ((bp === 'xl' || bp === 'lg' || bp === 'md') && md !== undefined) return md;
-    if (bp !== 'xs' && sm !== undefined) return sm;
-    return xs;
-  }
-
-  return { width, height, bp, isMobile, isTablet, isDesktop, showSplit, isLandscape, r };
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ANIMATION HOOKS
@@ -238,7 +205,7 @@ function ScanLine() {
 // BRAND PANEL COMPONENTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-function LogoBadge({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function LogoBadge({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   return (
     <View style={s.logoRow}>
       <View style={[s.logoBadge, { width: r(40, 42, 44, 46), height: r(40, 42, 44, 46), borderRadius: r(10, 11, 12, 13) }]}>
@@ -252,7 +219,7 @@ function LogoBadge({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
   );
 }
 
-function StatGrid({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function StatGrid({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   return (
     <View style={s.statGrid}>
       {STATS.map(({ num, label, sym }, i) => (
@@ -273,7 +240,7 @@ function StatGrid({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
   );
 }
 
-function FeatureList({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function FeatureList({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   return (
     <View style={s.featureList}>
       {FEATURES.map(({ sym, text }) => (
@@ -286,7 +253,7 @@ function FeatureList({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
   );
 }
 
-function SocialProof({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function SocialProof({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   return (
     <View style={s.proofRow}>
       <View style={s.avatarRow}>
@@ -310,7 +277,7 @@ function SocialProof({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
   );
 }
 
-function ActivityTicker({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function ActivityTicker({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   const { index, fade } = useFadeLoop(3500, ACTIVITY_EVENTS.length);
   const blink = useRef(new Animated.Value(1)).current;
 
@@ -333,7 +300,7 @@ function ActivityTicker({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
   );
 }
 
-function TrustBadges({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function TrustBadges({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   return (
     <View style={s.trustRow}>
       {TRUST_BADGES.map(badge => (
@@ -350,7 +317,7 @@ function TrustBadges({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function BrandPanel({ r, isTablet, isDesktop }: {
-  r: ReturnType<typeof useResponsive>['r'];
+  r: ReturnType<typeof usePortalResponsive>['r'];
   isTablet: boolean;
   isDesktop: boolean;
 }) {
@@ -407,7 +374,7 @@ function BrandPanel({ r, isTablet, isDesktop }: {
 // MOBILE STRIP (shown on phones instead of brand panel)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function MobileStrip({ r }: { r: ReturnType<typeof useResponsive>['r'] }) {
+function MobileStrip({ r }: { r: ReturnType<typeof usePortalResponsive>['r'] }) {
   return (
     <View style={s.mobileStrip}>
       <View style={s.mobileLogoRow}>
@@ -444,7 +411,7 @@ interface FieldProps {
   keyboardType?: 'default' | 'email-address';
   value: string;
   onChangeText: (v: string) => void;
-  r: ReturnType<typeof useResponsive>['r'];
+  r: ReturnType<typeof usePortalResponsive>['r'];
 }
 
 function Field({ label, placeholder, secureTextEntry, keyboardType = 'default', value, onChangeText, r }: FieldProps) {
@@ -474,7 +441,7 @@ function Field({ label, placeholder, secureTextEntry, keyboardType = 'default', 
 }
 
 function FormPanel({ r, isMobile }: {
-  r: ReturnType<typeof useResponsive>['r'];
+  r: ReturnType<typeof usePortalResponsive>['r'];
   isMobile: boolean;
 }) {
   const [tab, setTab] = useState<Tab>('password');
@@ -605,7 +572,11 @@ function FormPanel({ r, isMobile }: {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function AuthLayout({ children }: { children?: React.ReactNode }) {
-  const { width, height, isMobile, isTablet, isDesktop, showSplit, isLandscape, r } = useResponsive();
+  const resp = usePortalResponsive();
+  const { width, height, isPhone, isTablet, isDesktop, r } = resp;
+  const isMobile = isPhone;
+  const showSplit = !isMobile;
+  const isLandscape = width > height;
   const orb = useOrbPulse();
   const ent = useEntrance(0);
 
@@ -671,7 +642,7 @@ export default function AuthLayout({ children }: { children?: React.ReactNode })
                 <ScrollView
                   contentContainerStyle={[
                     s.scrollContent,
-                    { paddingHorizontal: r(20, 28, 40, 52), paddingVertical: r(24, 28, 36, 44) },
+                    { paddingHorizontal: r(16, 24, 36, 48), paddingVertical: r(20, 24, 32, 40) },
                   ]}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"

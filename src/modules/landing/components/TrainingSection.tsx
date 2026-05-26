@@ -6,14 +6,11 @@ import {
   TouchableOpacity,
   Platform,
   Animated,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useResponsive } from '@/shared/hooks/useResponsive';
 
-const { width } = Dimensions.get('window');
-const isMobile = width < 768;
-const isTablet = width >= 768 && width < 1100;
-const isDesktop = width >= 1100;
 const isWeb = Platform.OS === 'web';
 
 // ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
@@ -134,6 +131,9 @@ function CourseCard({ course, index, enrolled, onEnroll }: {
   enrolled: string | null;
   onEnroll: (id: string) => void;
 }) {
+  const responsive = useResponsive();
+  const { width, isMobile, isTablet, margin, gutter, columns } = responsive;
+
   const anim = useRef(new Animated.Value(0)).current;
   const isEnrolled = enrolled === course.id;
 
@@ -147,12 +147,7 @@ function CourseCard({ course, index, enrolled, onEnroll }: {
     }).start();
   }, []);
 
-  const cardCols = isMobile ? 1 : isTablet ? 2 : 3;
-  const cardW = isMobile
-    ? width
-    : isTablet
-    ? (width - 40) / 2
-    : (width - 200) / 3;
+  const cardW = (width - (2 * margin) - (columns - 1) * gutter) / columns;
 
   return (
     <Animated.View
@@ -184,7 +179,10 @@ function CourseCard({ course, index, enrolled, onEnroll }: {
       </View>
 
       {/* Title */}
-      <Text style={s.cardTitle}>{course.title}</Text>
+      <Text style={[s.cardTitle, {
+        fontSize: isMobile ? 20 : 22,
+        lineHeight: isMobile ? 26 : 28,
+      }]}>{course.title}</Text>
 
       {/* Divider */}
       <View style={[s.cardDivider, { backgroundColor: course.accent + '22' }]} />
@@ -226,6 +224,9 @@ function CourseCard({ course, index, enrolled, onEnroll }: {
 
 // ─── MAIN COMPONENT ────────────────────────────────────────────────────────────
 export default function TrainingSection({ onNavigateToSection }: { onNavigateToSection?: (id: string) => void }) {
+  const responsive = useResponsive();
+  const { isMobile, isTablet, width, margin, gutter, columns } = responsive;
+
   const [enrolled, setEnrolled] = useState<string | null>(null);
   const heroAnim = useRef(new Animated.Value(0)).current;
   const dashAnim = useRef(new Animated.Value(0)).current;
@@ -242,6 +243,9 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
     setTimeout(() => setEnrolled(null), 2800);
   };
 
+  const heroTitleSize = isMobile ? 38 : isTablet ? 52 : 64;
+  const heroTitleLineH = isMobile ? 44 : 70;
+
   return (
     <View style={s.root}>
       {/* Background grid pattern */}
@@ -255,12 +259,19 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
       <View style={s.topAccentBar} />
 
       {/* ── HERO ROW ─────────────────────────────────────────── */}
-      <View style={[s.heroRow, isMobile && s.heroRowMobile]}>
+      <View style={[
+        s.heroRow,
+        isMobile && s.heroRowMobile,
+        { height: isMobile ? undefined : 560 },
+      ]}>
         {/* Left: copy */}
         <Animated.View
           style={[
             s.heroLeft,
             {
+              paddingLeft: margin,
+              paddingRight: isMobile ? margin : 40,
+              paddingTop: isMobile ? 40 : 0,
               opacity: heroAnim,
               transform: [{ translateX: heroAnim.interpolate({ inputRange: [0,1], outputRange: [-30, 0] }) }],
             },
@@ -275,8 +286,8 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
           <Text style={s.heroLabel}>Training &amp; Development</Text>
 
           <Text style={s.heroTitle}>
-            <Text style={s.heroTitleWhite}>Invest in{'\n'}</Text>
-            <Text style={s.heroTitleGold}>Your Growth</Text>
+            <Text style={[s.heroTitleWhite, { fontSize: heroTitleSize, lineHeight: heroTitleLineH }]}>Invest in{'\n'}</Text>
+            <Text style={[s.heroTitleGold, { fontSize: heroTitleSize, lineHeight: heroTitleLineH }]}>Your Growth</Text>
           </Text>
 
           <Text style={s.heroDesc}>
@@ -306,6 +317,7 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
             s.dashPanel,
             isMobile && s.dashPanelMobile,
             {
+              width: isMobile ? '100%' : isTablet ? '44%' : '42%',
               opacity: dashAnim,
               transform: [{ translateX: dashAnim.interpolate({ inputRange: [0,1], outputRange: [30, 0] }) }],
             },
@@ -356,14 +368,23 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
       </View>
 
       {/* ── SECTION HEADING ──────────────────────────────────── */}
-      <View style={s.programsHeadRow}>
+      <View style={[s.programsHeadRow, {
+        marginLeft: margin,
+        marginRight: margin,
+        marginTop: isMobile ? 40 : 64,
+        marginBottom: isMobile ? 24 : 36,
+      }]}>
         <View style={s.programsHeadLine} />
         <Text style={s.programsHeadText}>OUR TRAINING PROGRAMMES</Text>
         <View style={s.programsHeadLine} />
       </View>
 
       {/* ── COURSE CARDS GRID ────────────────────────────────── */}
-      <View style={[s.grid, isMobile && s.gridMobile]}>
+      <View style={[s.grid, {
+        paddingHorizontal: margin,
+        gap: gutter,
+        marginBottom: isMobile ? 48 : 72,
+      }]}>
         {courses.map((course, i) => (
           <CourseCard
             key={course.id}
@@ -376,9 +397,17 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
       </View>
 
       {/* ── CTA STRIP ────────────────────────────────────────── */}
-      <View style={[s.cta, isMobile && s.ctaMobile]}>
+      <View style={[s.cta, isMobile && s.ctaMobile, {
+        marginLeft: margin,
+        marginRight: margin,
+        marginBottom: isMobile ? 48 : 80,
+        paddingLeft: isMobile ? 16 : 28,
+        paddingRight: isMobile ? 16 : 28,
+        paddingTop: isMobile ? 24 : 32,
+        paddingBottom: isMobile ? 24 : 32,
+      }]}>
         <View style={s.ctaLeft}>
-          <Text style={s.ctaTitle}>Ready to Upskill Your Team?</Text>
+          <Text style={[s.ctaTitle, { fontSize: isMobile ? 22 : 26 }]}>Ready to Upskill Your Team?</Text>
           <Text style={s.ctaSub}>Custom group training packages available. SkillsFuture credits accepted.</Text>
         </View>
         <View style={[s.ctaBtns, isMobile && s.ctaBtnsMobile]}>
@@ -408,10 +437,7 @@ export default function TrainingSection({ onNavigateToSection }: { onNavigateToS
 }
 
 // ─── STYLES ────────────────────────────────────────────────────────────────────
-// Constraint: NO padding, margin, gap on layout wrappers.
-// We use: flex, width, height, alignSelf, position:absolute, inset props instead.
-const HERO_H = isMobile ? 'auto' : 560;
-const CARD_INNER_PAD = 26; // only on card internal content
+const CARD_INNER_PAD = 18;
 
 const s = StyleSheet.create({
   root: {
@@ -445,7 +471,6 @@ const s = StyleSheet.create({
   heroRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    height: HERO_H as any,
   },
   heroRowMobile: {
     flexDirection: 'column',
@@ -455,10 +480,6 @@ const s = StyleSheet.create({
   heroLeft: {
     flex: 1,
     justifyContent: 'center',
-    paddingLeft: isMobile ? 24 : isTablet ? 48 : 88,
-    paddingRight: isMobile ? 24 : 40,
-    paddingTop: isMobile ? 60 : 0,
-    paddingBottom: isMobile ? 0 : 0,
   },
 
   eyebrow: {
@@ -496,19 +517,15 @@ const s = StyleSheet.create({
   },
   heroTitleWhite: {
     fontFamily: FONT_SERIF,
-    fontSize: isMobile ? 38 : isTablet ? 52 : 64,
     fontWeight: '700',
     color: C.white,
-    lineHeight: isMobile ? 44 : 70,
     letterSpacing: -1,
   },
   heroTitleGold: {
     fontFamily: FONT_SERIF,
-    fontSize: isMobile ? 38 : isTablet ? 52 : 64,
     fontWeight: '700',
     color: C.gold,
     fontStyle: 'italic',
-    lineHeight: isMobile ? 44 : 70,
     letterSpacing: -1,
   },
 
@@ -520,9 +537,7 @@ const s = StyleSheet.create({
     marginBottom: 36,
   },
 
-  featureList: {
-    // no gap — use marginBottom on each row
-  },
+  featureList: {},
   featureRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -555,7 +570,6 @@ const s = StyleSheet.create({
 
   // ── DASHBOARD PANEL ──────────────────────────────────────
   dashPanel: {
-    width: isMobile ? '100%' : isTablet ? '44%' : '42%',
     backgroundColor: C.navyCard,
     borderLeftWidth: 1,
     borderLeftColor: C.goldBorder,
@@ -692,10 +706,6 @@ const s = StyleSheet.create({
   programsHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: isMobile ? 24 : 88,
-    marginRight: isMobile ? 24 : 88,
-    marginTop: isMobile ? 56 : 80,
-    marginBottom: isMobile ? 32 : 48,
   },
   programsHeadLine: {
     flex: 1,
@@ -713,13 +723,9 @@ const s = StyleSheet.create({
   },
 
   // ── COURSE GRID ──────────────────────────────────────────
-  // No gap — cards sit edge-to-edge with internal borders
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginLeft: isMobile ? 0 : 88,
-    marginRight: isMobile ? 0 : 88,
-    marginBottom: isMobile ? 48 : 72,
   },
   gridMobile: {
     flexDirection: 'column',
@@ -780,10 +786,8 @@ const s = StyleSheet.create({
 
   cardTitle: {
     fontFamily: FONT_SERIF,
-    fontSize: isMobile ? 20 : 22,
     fontWeight: '700',
     color: C.white,
-    lineHeight: isMobile ? 26 : 28,
     marginBottom: 14,
     letterSpacing: 0.2,
   },
@@ -864,13 +868,6 @@ const s = StyleSheet.create({
     borderColor: C.goldBorder,
     position: 'relative',
     overflow: 'hidden',
-    marginLeft: isMobile ? 16 : 88,
-    marginRight: isMobile ? 16 : 88,
-    marginBottom: isMobile ? 60 : 100,
-    paddingLeft: isMobile ? 24 : 40,
-    paddingRight: isMobile ? 24 : 40,
-    paddingTop: isMobile ? 28 : 36,
-    paddingBottom: isMobile ? 28 : 36,
   },
   ctaMobile: {
     flexDirection: 'column',
@@ -882,7 +879,6 @@ const s = StyleSheet.create({
   },
   ctaTitle: {
     fontFamily: FONT_SERIF,
-    fontSize: isMobile ? 22 : 26,
     fontWeight: '700',
     color: C.white,
     marginBottom: 6,

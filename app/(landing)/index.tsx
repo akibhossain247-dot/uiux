@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { ScrollView, StyleSheet, Platform, Animated, View } from 'react-native';
 import {
   HeroSection,
@@ -32,6 +32,7 @@ export default function LandingPage() {
   const [jobModalVisible, setJobModalVisible] = useState(false);
   const [selectedJob, setSelectedJob] = useState({ title: '', department: '' });
   const [cookieVisible, setCookieVisible] = useState(true);
+  const [isAtTop, setIsAtTop] = useState(true);
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef<ScrollView>(null);
   const sectionRefs = useRef<Record<string, any>>({});
@@ -61,10 +62,33 @@ export default function LandingPage() {
 
   const handleScroll = useCallback(
     Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-      useNativeDriver: false,
+      useNativeDriver: true, // Hardware-accelerated scrolling
     }),
     [scrollY]
   );
+
+  // Track exact scroll position for announcement banner visibility
+  useEffect(() => {
+    let lastScrollY = 0;
+    
+    const scrollListener = scrollY.addListener(({ value }) => {
+      const currentScrollY = value;
+      
+      // Show only when exactly at top (scrollY === 0)
+      if (currentScrollY === 0) {
+        setIsAtTop(true);
+      } else if (currentScrollY > 0 && lastScrollY <= currentScrollY) {
+        // Hide when scrolling down from any position
+        setIsAtTop(false);
+      }
+      
+      lastScrollY = currentScrollY;
+    });
+    
+    return () => {
+      scrollY.removeListener(scrollListener);
+    };
+  }, [scrollY]);
 
   // Helper to set section ref
   const setSectionRef = (sectionId: string) => (ref: any) => {
@@ -83,14 +107,15 @@ export default function LandingPage() {
       
       <ScrollProgressBar scrollY={scrollY} />
       
-      <AnnouncementBanner message="🎉 S&P Group is now hiring! Check out our open positions." />
+      <AnnouncementBanner message="🎉 S&P Group is now hiring! Check out our open positions." visible={isAtTop} />
 
       <ScrollView 
         ref={scrollViewRef}
         style={styles.scrollView}
         onScroll={handleScroll}
-        scrollEventThrottle={16}
+        scrollEventThrottle={8} // Optimized for hardware efficiency
         showsVerticalScrollIndicator={false}
+        bounces={false} // Disable bounce for smoother scrolling
       >
         <HeroSection scrollY={scrollY} onNavigateToSection={handleNavigateToSection} />
         <TrustBar />

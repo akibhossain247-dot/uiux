@@ -3,15 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   Platform,
   Animated,
+  useWindowDimensions,
 } from 'react-native';
-
-const { width: SW } = Dimensions.get('window');
-const isMobile  = SW < 520;
-const isTablet  = SW >= 520 && SW < 900;
-const isDesktop = SW >= 900;
 
 const C = {
   navy:     '#07101F',
@@ -100,6 +95,11 @@ function TeamCard({ member, index, cardW }) {
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 export default function TeamSection() {
+  const { width: SW } = useWindowDimensions();
+  const isMobile  = SW < 520;
+  const isTablet  = SW >= 520 && SW < 900;
+  const isDesktop = SW >= 900;
+
   const headerOpacity = useRef(new Animated.Value(0)).current;
   const headerY       = useRef(new Animated.Value(-20)).current;
 
@@ -119,7 +119,13 @@ export default function TeamSection() {
       <View style={s.stripeTop} />
 
       <Animated.View
-        style={[s.header, { opacity: headerOpacity, transform: [{ translateY: headerY }] }]}
+        style={[s.header, {
+          paddingTop: isMobile ? 56 : 80,
+          paddingBottom: isMobile ? 36 : 60,
+          paddingHorizontal: isMobile ? 16 : 40,
+          opacity: headerOpacity,
+          transform: [{ translateY: headerY }],
+        }]}
       >
         <View style={s.labelRow}>
           <View style={s.labelLine} />
@@ -127,7 +133,10 @@ export default function TeamSection() {
           <View style={s.labelLine} />
         </View>
 
-        <Text style={s.title}>
+        <Text style={[s.title, {
+          fontSize: isMobile ? 34 : isTablet ? 48 : 62,
+          lineHeight: isMobile ? 40 : isTablet ? 56 : 72,
+        }]}>
           Meet the <Text style={s.titleAccent}>Team</Text>
         </Text>
 
@@ -136,9 +145,13 @@ export default function TeamSection() {
         </Text>
       </Animated.View>
 
-      <View style={s.grid}>
+      <View style={[s.grid, {
+        flexDirection: isMobile ? 'column' : 'row',
+        flexWrap: isDesktop ? 'nowrap' : 'wrap',
+        paddingBottom: isMobile ? 48 : 80,
+      }]}>
         {TEAM.map((member, i) => (
-          <TeamCard key={i} member={member} index={i} cardW={cardW} />
+          <TeamCard key={i} member={member} index={i} cardW={isMobile ? '100%' : cardW} />
         ))}
       </View>
 
@@ -173,14 +186,11 @@ const s = StyleSheet.create({
   // ── header ──────────────────────────────────────────
   header: {
     alignItems: 'center',
-    paddingTop:    isMobile ? 72 : 96,
-    paddingBottom: isMobile ? 48 : 72,
-    paddingHorizontal: isMobile ? 24 : 48,
   },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 14,
   },
   labelLine: {
     width: 36, height: 1,
@@ -195,12 +205,10 @@ const s = StyleSheet.create({
   },
   title: {
     fontFamily: SERIF,
-    fontSize: isMobile ? 36 : 62,
     fontWeight: '700',
     color: C.white,
-    lineHeight: isMobile ? 44 : 72,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   titleAccent: {
     color: C.gold,
@@ -215,12 +223,9 @@ const s = StyleSheet.create({
 
   // ── grid ────────────────────────────────────────────
   grid: {
-    flexDirection: isMobile ? 'column' : 'row',
-    flexWrap: isDesktop ? 'nowrap' : 'wrap',
     alignSelf: 'center',
     width: '100%',
     maxWidth: 1200,
-    paddingBottom: isMobile ? 60 : 96,
   },
 
   // ── card ────────────────────────────────────────────
@@ -245,9 +250,9 @@ const s = StyleSheet.create({
   },
   cardBody: {
     alignItems: 'center',
-    paddingTop: 34,
-    paddingBottom: 36,
-    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 30,
+    paddingHorizontal: 16,
   },
 
   // ── avatar ──────────────────────────────────────────
@@ -255,7 +260,7 @@ const s = StyleSheet.create({
     width: 86, height: 86, borderRadius: 43,
     borderWidth: 2,
     alignItems: 'center', justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
     position: 'relative',
   },
   avatar: {
@@ -279,12 +284,12 @@ const s = StyleSheet.create({
     fontSize: 20, fontWeight: '700',
     color: C.white, textAlign: 'center',
     lineHeight: 24,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   roleBadge: {
     borderWidth: 1, borderRadius: 3,
-    paddingVertical: 5, paddingHorizontal: 12,
-    marginBottom: 18,
+    paddingVertical: 4, paddingHorizontal: 10,
+    marginBottom: 14,
   },
   roleText: {
     fontFamily: MONO,
@@ -293,7 +298,7 @@ const s = StyleSheet.create({
   },
   divider: {
     width: 32, height: 1,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   desc: {
     fontFamily: MONO,

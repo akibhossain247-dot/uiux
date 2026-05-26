@@ -1,10 +1,23 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Platform, Dimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/shared/theme/ThemeProvider';
+/**
+ * ═══════════════════════════════════════════════════════
+ * APP SWITCHER DROPDOWN — v10.0
+ * Fully responsive: Web · Android · iOS
+ * Uses portal theme — no hardcoded colors or spacing.
+ * ═══════════════════════════════════════════════════════
+ */
 
-const { width } = Dimensions.get('window');
-const isWeb = Platform.OS === 'web';
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { usePortalTheme } from '@portal/context/theme';
+import { useBreakpoint } from '@portal/components/ui/DesignSystem';
 
 interface App {
   id: string;
@@ -15,7 +28,7 @@ interface App {
   status: 'active' | 'beta' | 'coming';
 }
 
-const apps: App[] = [
+const APPS: App[] = [
   {
     id: 'admin',
     name: 'Admin Portal',
@@ -73,22 +86,38 @@ interface AppSwitcherDropdownProps {
   onSwitch?: (appId: string) => void;
 }
 
-/**
- * App Switcher Dropdown
- * Allows users to switch between different portal applications
- */
 export default function AppSwitcherDropdown({
   visible,
   onClose,
   currentApp = 'admin',
   onSwitch,
 }: AppSwitcherDropdownProps) {
-  const { colors } = useTheme();
+  const { colors, radiusSm, shadows, typography } = usePortalTheme();
+  const { width, isPhone, isTablet, fontScale } = useBreakpoint();
 
   const handleSwitch = (appId: string) => {
     onSwitch?.(appId);
     onClose();
   };
+
+  // Responsive card dimensions
+  const modalW     = isPhone ? width * 0.92 : isTablet ? Math.min(width * 0.82, 560) : Math.min(width * 0.72, 680);
+  const headerPad  = isPhone ? 16 : 22;
+  const cardPad    = isPhone ? 12 : 15;
+  const iconBoxSz  = isPhone ? 38 : 44;
+  const iconSz     = isPhone ? 18 : 22;
+  const nameSz     = fontScale(isPhone ? 12 : 13);
+  const descSz     = fontScale(isPhone ? 10 : 11);
+  const titleSz    = fontScale(isPhone ? 16 : 18);
+  const subtitleSz = fontScale(isPhone ? 11 : 12);
+  const badgeSz    = fontScale(8);
+
+  // Card min-width: 2 cols on tablet+, 1 col on phone
+  const cardMinW = isPhone
+    ? '100%'
+    : isTablet
+    ? '47%'
+    : '30%';
 
   return (
     <Modal
@@ -102,47 +131,178 @@ export default function AppSwitcherDropdown({
         activeOpacity={1}
         onPress={onClose}
       >
-        <View style={styles.dropdown}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Switch Application</Text>
-            <Text style={styles.subtitle}>Select a portal to navigate to</Text>
+        <View
+          style={[
+            styles.modal,
+            {
+              width: modalW,
+              backgroundColor: colors.bgCard,
+              borderRadius: radiusSm + 4,
+              borderColor: colors.borderBright,
+              ...(shadows.xl as object),
+            },
+          ]}
+        >
+          {/* ── Header ── */}
+          <View
+            style={[
+              styles.header,
+              {
+                borderBottomColor: colors.border,
+                paddingHorizontal: headerPad,
+                paddingVertical: headerPad * 0.8,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.title,
+                {
+                  color: colors.textPrimary,
+                  fontFamily: typography.fontSerif,
+                  fontSize: titleSz,
+                },
+              ]}
+            >
+              Switch Application
+            </Text>
+            <Text
+              style={[
+                styles.subtitle,
+                { color: colors.textSecondary, fontSize: subtitleSz },
+              ]}
+            >
+              Select a portal to navigate to
+            </Text>
           </View>
 
-          <View style={styles.grid}>
-            {apps.map((app) => (
-              <TouchableOpacity
-                key={app.id}
-                style={[
-                  styles.appCard,
-                  app.id === currentApp && styles.appCardActive,
-                  app.status === 'coming' && styles.appCardDisabled,
-                ]}
-                onPress={() => app.status !== 'coming' && handleSwitch(app.id)}
-                activeOpacity={0.7}
-                disabled={app.status === 'coming'}
-              >
-                <View style={[styles.appIcon, { backgroundColor: `${app.color}15` }]}>
-                  <Ionicons name={app.icon as any} size={24} color={app.color} />
-                </View>
-                <Text style={styles.appName}>{app.name}</Text>
-                <Text style={styles.appDesc}>{app.description}</Text>
-                {app.status === 'active' && app.id === currentApp && (
-                  <View style={styles.activeBadge}>
-                    <Text style={styles.activeBadgeText}>CURRENT</Text>
+          {/* ── App Grid ── */}
+          <View
+            style={[
+              styles.grid,
+              { paddingHorizontal: headerPad, paddingVertical: headerPad * 0.8 },
+            ]}
+          >
+            {APPS.map(app => {
+              const isActive  = app.id === currentApp;
+              const isDisabled = app.status === 'coming';
+
+              return (
+                <TouchableOpacity
+                  key={app.id}
+                  style={[
+                    styles.appCard,
+                    {
+                      minWidth: cardMinW as any,
+                      backgroundColor: isActive
+                        ? `${app.color}08`
+                        : colors.bgCard2,
+                      borderColor: isActive
+                        ? `${app.color}45`
+                        : colors.border,
+                      borderRadius: radiusSm,
+                      paddingHorizontal: cardPad,
+                      paddingVertical: cardPad,
+                      opacity: isDisabled ? 0.5 : 1,
+                    },
+                  ]}
+                  onPress={() => !isDisabled && handleSwitch(app.id)}
+                  activeOpacity={isDisabled ? 1 : 0.75}
+                  disabled={isDisabled}
+                >
+                  {/* Icon box */}
+                  <View
+                    style={[
+                      styles.iconBox,
+                      {
+                        backgroundColor: `${app.color}15`,
+                        borderRadius: radiusSm - 2,
+                        width: iconBoxSz,
+                        height: iconBoxSz,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={app.icon as any}
+                      size={iconSz}
+                      color={app.color}
+                    />
                   </View>
-                )}
-                {app.status === 'beta' && (
-                  <View style={styles.betaBadge}>
-                    <Text style={styles.betaBadgeText}>BETA</Text>
-                  </View>
-                )}
-                {app.status === 'coming' && (
-                  <View style={styles.comingBadge}>
-                    <Text style={styles.comingBadgeText}>COMING SOON</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            ))}
+
+                  <View style={{ height: isPhone ? 8 : 10 }} />
+
+                  <Text
+                    style={[
+                      styles.appName,
+                      { color: colors.textPrimary, fontSize: nameSz },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {app.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.appDesc,
+                      {
+                        color: colors.textSecondary,
+                        fontSize: descSz,
+                        lineHeight: descSz * 1.45,
+                      },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {app.description}
+                  </Text>
+
+                  {/* Status badge */}
+                  {app.status === 'active' && isActive && (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: app.color,
+                          borderRadius: radiusSm - 4,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.badgeText, { fontSize: badgeSz }]}>
+                        CURRENT
+                      </Text>
+                    </View>
+                  )}
+                  {app.status === 'beta' && (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: '#059669',
+                          borderRadius: radiusSm - 4,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.badgeText, { fontSize: badgeSz }]}>
+                        BETA
+                      </Text>
+                    </View>
+                  )}
+                  {app.status === 'coming' && (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: colors.textMuted,
+                          borderRadius: radiusSm - 4,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.badgeText, { fontSize: badgeSz }]}>
+                        SOON
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
       </TouchableOpacity>
@@ -153,136 +313,57 @@ export default function AppSwitcherDropdown({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.52)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  dropdown: {
-    width: isWeb ? 680 : width * 0.9,
-    maxWidth: 680,
-    backgroundColor: Platform.OS === 'web' ? '#FFFFFF' : '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
+  modal: {
+    borderWidth: 1,
+    overflow: 'hidden',
     ...Platform.select({
-      web: {
-        boxShadow: '0px 8px 16px rgba(0,0,0,0.3)',
-      },
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
-        shadowRadius: 16,
-        elevation: 8,
-      },
+      web: { cursor: 'default' } as any,
     }),
   },
   header: {
-    marginBottom: 20,
+    borderBottomWidth: 1,
   },
   title: {
-    fontSize: 20,
     fontWeight: '700',
-    color: '#0E0C0A',
-    marginBottom: 4,
   },
   subtitle: {
-    fontSize: 13,
-    color: '#8B7D6B',
+    marginTop: 3,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
   },
   appCard: {
     flex: 1,
-    minWidth: (width * 0.9 - 72) / 3,
-    backgroundColor: '#FAFAF8',
-    borderRadius: 14,
-    padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.07)',
     position: 'relative',
+    margin: 4,
     ...Platform.select({
-      web: {
-        boxShadow: '0px 2px 4px rgba(0,0,0,0.05)',
-      },
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 1,
-      },
+      web: { cursor: 'pointer' } as any,
     }),
   },
-  appCardActive: {
-    borderColor: 'rgba(201,162,39,0.5)',
-    backgroundColor: 'rgba(201,162,39,0.06)',
-  },
-  appCardDisabled: {
-    opacity: 0.5,
-  },
-  appIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+  iconBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
   },
   appName: {
-    fontSize: 14,
     fontWeight: '600',
-    color: '#0E0C0A',
-    marginBottom: 4,
   },
   appDesc: {
-    fontSize: 11,
-    color: '#8B7D6B',
-    lineHeight: 16,
+    marginTop: 3,
   },
-  activeBadge: {
+  badge: {
     position: 'absolute',
     top: 8,
     right: 8,
-    backgroundColor: '#C9A227',
     paddingHorizontal: 6,
     paddingVertical: 3,
-    borderRadius: 6,
   },
-  activeBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#07101F',
-    letterSpacing: 0.5,
-  },
-  betaBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#059669',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  betaBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  comingBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#8B7D6B',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  comingBadgeText: {
-    fontSize: 9,
+  badgeText: {
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.5,

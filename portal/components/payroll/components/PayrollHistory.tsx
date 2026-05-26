@@ -7,8 +7,26 @@ import { StatusBadge, CenteredModal } from './ui/SharedComponents';
 
 type FilterType = 'all' | 'delivered' | 'pending' | 'failed';
 
+const calculateSlipDetails = (employeeId: string) => {
+  const emp = EMPLOYEES.find(e => e.id === employeeId);
+  if (!emp) return null;
+
+  const att = MOCK_ATTENDANCE[employeeId] || { otNormalHours: 0 };
+  const alw = MOCK_ALLOWANCES[employeeId] || { monthlyAllowance: 0, transportAllowance: 0, mealAllowance: 0 };
+  const loan = MOCK_LOAN_MAP[employeeId] || { loanDeduction: 0 };
+
+  const totalAllowance = alw.monthlyAllowance + alw.transportAllowance + alw.mealAllowance;
+  const otPay = att.otNormalHours * (emp.rates.normalRate * 1.5);
+  const gross = emp.baseSalary + totalAllowance + otPay;
+  const cpf = Math.min(gross * 0.2, 1200);
+  const sdl = Math.min(gross * 0.25, 125);
+  const net = gross - cpf - sdl - loan.loanDeduction;
+
+  return { emp, totalAllowance, otPay, gross, cpf, sdl, net };
+};
+
 export const PayrollHistory = () => {
-  const { colors, typography } = usePortalTheme();
+  const { colors, spacing, radius, radiusSm, radiusXs, shadows, typography, layoutDensity } = usePortalTheme();
   const { width } = useWindowDimensions();
   const [filter, setFilter] = useState<FilterType>('all');
   const [selectedSlip, setSelectedSlip] = useState<any>(null);
@@ -16,6 +34,167 @@ export const PayrollHistory = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const isMobile = width < 768;
+
+  const slipStyles = useMemo(() => {
+    return StyleSheet.create({
+      header: { padding: spacing.base, borderRadius: radiusSm, borderWidth: 1, alignItems: 'center', marginBottom: spacing.tight },
+      employeeCard: { padding: spacing.base, borderRadius: radiusSm, borderWidth: 1, marginBottom: spacing.tight },
+      section: { padding: spacing.base, borderRadius: radiusSm, borderWidth: 1, marginBottom: spacing.tight },
+      row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
+      total: { padding: spacing.base, borderRadius: radiusSm, borderWidth: 2, alignItems: 'center', gap: 4 },
+      actionBtn: { flex: 1, paddingVertical: 10, borderRadius: radiusXs, alignItems: 'center' },
+    });
+  }, [colors, spacing, radiusSm, radiusXs]);
+
+  const styles = useMemo(() => {
+    return StyleSheet.create({
+      container: {
+        gap: spacing.base,
+      },
+      statsRow: {
+        flexDirection: 'row',
+        gap: spacing.tight,
+        padding: spacing.base,
+        borderWidth: 1,
+        borderRadius: radius,
+      },
+      statCard: {
+        flex: 1,
+        padding: spacing.base,
+        borderRadius: radiusSm,
+        alignItems: 'center',
+      },
+      statValue: {
+        fontSize: 20,
+        fontWeight: '900',
+      },
+      statLabel: {
+        fontSize: 9,
+        fontWeight: '800',
+        marginTop: 4,
+      },
+      filterBar: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: spacing.base,
+        borderWidth: 1,
+        borderRadius: radius,
+        gap: spacing.base,
+      },
+      searchBox: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.tight,
+      },
+      searchInput: {
+        fontSize: 12,
+      },
+      filterActions: {
+        flexDirection: 'row',
+        gap: spacing.tight,
+      },
+      filterBtn: {
+        paddingHorizontal: spacing.base,
+        paddingVertical: spacing.tight,
+        borderRadius: radiusSm,
+        borderWidth: 1,
+      },
+      section: {
+        borderWidth: 1,
+        borderRadius: radius,
+        overflow: 'hidden',
+      },
+      header: {
+        padding: spacing.base,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderBottomWidth: 1,
+        flexWrap: 'wrap',
+        gap: spacing.tight,
+      },
+      badge: {
+        paddingHorizontal: spacing.base,
+        paddingVertical: spacing.tight / 2,
+        borderRadius: radiusXs,
+      },
+      th: {
+        flexDirection: 'row',
+        borderBottomWidth: 1,
+      },
+      thText: {
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.8,
+        textTransform: 'uppercase',
+      },
+      tr: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderBottomWidth: 1,
+        minHeight: layoutDensity === 'compact' ? 44 : 56,
+      },
+      actionBtn: {
+        width: layoutDensity === 'compact' ? 28 : 32,
+        height: layoutDensity === 'compact' ? 28 : 32,
+        borderRadius: radiusXs,
+        alignItems: 'center',
+        justifyContent: 'center',
+      },
+      bulkSendBtn: {
+        paddingHorizontal: spacing.base,
+        paddingVertical: spacing.tight,
+        borderRadius: radiusXs,
+      },
+      modalContainer: {
+        flex: 1,
+      },
+      modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: spacing.base,
+        borderBottomWidth: 1,
+      },
+      modalContent: {
+        flex: 1,
+        padding: spacing.base,
+      },
+      slipHeader: {
+        padding: spacing.base,
+        borderWidth: 1,
+        borderRadius: radius,
+        alignItems: 'center',
+        marginBottom: spacing.tight,
+      },
+      slipEmployee: {
+        padding: spacing.base,
+        borderWidth: 1,
+        borderRadius: radius,
+        marginBottom: spacing.tight,
+      },
+      slipSection: {
+        padding: spacing.base,
+        borderWidth: 1,
+        borderRadius: radius,
+        marginBottom: spacing.tight,
+      },
+      slipRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        paddingVertical: 6,
+      },
+      slipTotal: {
+        padding: spacing.base,
+        borderWidth: 2,
+        borderRadius: radius,
+        alignItems: 'center',
+        gap: spacing.tight,
+      },
+    });
+  }, [colors, spacing, radius, radiusSm, radiusXs, layoutDensity]);
 
   const filteredSlips = useMemo(() => {
     let slips = SLIP_HISTORY;
@@ -26,7 +205,15 @@ export const PayrollHistory = () => {
       const q = searchQuery.toLowerCase();
       slips = slips.filter(s => s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q));
     }
-    return slips;
+    return slips.map(s => {
+      const details = calculateSlipDetails(s.id);
+      return {
+        ...s,
+        batchId: `B-${s.id.split('-')[1] || '2026'}`,
+        netPay: details?.net || 0,
+        grossPay: details?.gross || 0,
+      };
+    });
   }, [filter, searchQuery]);
 
   const stats = useMemo(() => {
@@ -36,24 +223,6 @@ export const PayrollHistory = () => {
     const failed = SLIP_HISTORY.filter(s => s.status === 'failed').length;
     return { total, delivered, pending, failed };
   }, []);
-
-  const calculateSlipDetails = (employeeId: string) => {
-    const emp = EMPLOYEES.find(e => e.id === employeeId);
-    if (!emp) return null;
-
-    const att = MOCK_ATTENDANCE[employeeId] || { otNormalHours: 0 };
-    const alw = MOCK_ALLOWANCES[employeeId] || { monthlyAllowance: 0, transportAllowance: 0, mealAllowance: 0 };
-    const loan = MOCK_LOAN_MAP[employeeId] || { loanDeduction: 0 };
-
-    const totalAllowance = alw.monthlyAllowance + alw.transportAllowance + alw.mealAllowance;
-    const otPay = att.otNormalHours * (emp.rates.normalRate * 1.5);
-    const gross = emp.baseSalary + totalAllowance + otPay;
-    const cpf = Math.min(gross * 0.2, 1200);
-    const sdl = Math.min(gross * 0.25, 125);
-    const net = gross - cpf - sdl - loan.loanDeduction;
-
-    return { emp, totalAllowance, otPay, gross, cpf, sdl, net };
-  };
 
   return (
     <View style={styles.container}>
@@ -133,25 +302,25 @@ export const PayrollHistory = () => {
           </View>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-          <View style={{ minWidth: isMobile ? 700 : 900 }}>
+          <View style={{ width: Math.max(isMobile ? 700 : 900, width - 48) }}>
             <View style={[styles.th, { backgroundColor: colors.bg2, borderBottomColor: colors.border }]}>
               <View style={{ flex: 2, paddingHorizontal: 16, height: 48, justifyContent: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>EMPLOYEE</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>EMPLOYEE</Text>
               </View>
               <View style={{ width: 100, paddingHorizontal: 16, height: 48, justifyContent: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>PERIOD</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>PERIOD</Text>
               </View>
               <View style={{ width: 120, paddingHorizontal: 16, height: 48, justifyContent: 'center', alignItems: 'flex-end' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>NET PAY</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>NET PAY</Text>
               </View>
               <View style={{ flex: 1.5, paddingHorizontal: 16, height: 48, justifyContent: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>DELIVERY</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>DELIVERY</Text>
               </View>
               <View style={{ width: 100, paddingHorizontal: 16, height: 48, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>STATUS</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>STATUS</Text>
               </View>
               <View style={{ width: 120, paddingHorizontal: 16, height: 48, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>ACTIONS</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>ACTIONS</Text>
               </View>
             </View>
             <ScrollView style={{ maxHeight: 450 }}>
@@ -216,25 +385,25 @@ export const PayrollHistory = () => {
           </View>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-          <View style={{ minWidth: 700 }}>
+          <View style={{ width: Math.max(700, width - 48) }}>
             <View style={[styles.th, { backgroundColor: colors.bg2, borderBottomColor: colors.border }]}>
               <View style={{ flex: 1.5, paddingHorizontal: 16, height: 44, justifyContent: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>PERIOD</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>PERIOD</Text>
               </View>
               <View style={{ width: 80, paddingHorizontal: 16, height: 44, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>STAFF</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>STAFF</Text>
               </View>
               <View style={{ width: 120, paddingHorizontal: 16, height: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>GROSS</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>GROSS</Text>
               </View>
               <View style={{ width: 120, paddingHorizontal: 16, height: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>NET</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>NET</Text>
               </View>
               <View style={{ width: 100, paddingHorizontal: 16, height: 44, justifyContent: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>STATUS</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>STATUS</Text>
               </View>
               <View style={{ width: 120, paddingHorizontal: 16, height: 44, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={[styles.thText, { fontFamily: typography.fontMono }]}>ACTIONS</Text>
+                <Text style={[styles.thText, { color: colors.textMuted, fontFamily: typography.fontMono }]}>ACTIONS</Text>
               </View>
             </View>
             {RUN_HISTORY.map((run) => (
@@ -343,160 +512,3 @@ export const PayrollHistory = () => {
     </View>
   );
 };
-
-const slipStyles = StyleSheet.create({
-  header: { padding: 16, borderRadius: 10, borderWidth: 1, alignItems: 'center', marginBottom: 12 },
-  employeeCard: { padding: 12, borderRadius: 10, borderWidth: 1, marginBottom: 12 },
-  section: { padding: 12, borderRadius: 10, borderWidth: 1, marginBottom: 10 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  total: { padding: 16, borderRadius: 10, borderWidth: 2, alignItems: 'center', gap: 4 },
-  actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-});
-
-const styles = StyleSheet.create({
-  container: {
-    gap: 16,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-  },
-  statCard: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  statLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    marginTop: 4,
-  },
-  filterBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    gap: 12,
-  },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: {
-    fontSize: 12,
-  },
-  filterActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  filterBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  section: {
-    borderWidth: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  header: {
-    padding: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-  },
-  th: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-  },
-  thText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  tr: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    minHeight: 60,
-  },
-  actionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bulkSendBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 6,
-  },
-  modalContainer: {
-    flex: 1,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-  },
-  modalContent: {
-    flex: 1,
-    padding: 16,
-  },
-  slipHeader: {
-    padding: 20,
-    borderWidth: 1,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  slipEmployee: {
-    padding: 16,
-    borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  slipSection: {
-    padding: 16,
-    borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  slipRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-  },
-  slipTotal: {
-    padding: 20,
-    borderWidth: 2,
-    borderRadius: 12,
-    alignItems: 'center',
-    gap: 8,
-  },
-});

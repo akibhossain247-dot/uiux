@@ -1,10 +1,3 @@
-/**
- * ═══════════════════════════════════════════════════════
- * PRO UI CUSTOMIZER - Advanced Intelligence v9.5
- * ═══════════════════════════════════════════════════════
- * Professional-grade theme customization engine.
- */
-
 import React from 'react';
 import {
   View,
@@ -15,262 +8,247 @@ import {
   Switch,
   Platform,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { usePortalStore } from '@portal/context/PortalState';
 import { usePortalTheme } from '@portal/context/theme';
+import { useBreakpoint } from '@portal/components/ui/DesignSystem';
+
+/**
+ * ═══════════════════════════════════════════════════════
+ * SYSTEM MASTER CUSTOMIZER — PRO v11.0
+ * ═══════════════════════════════════════════════════════
+ */
 
 const ACCENT_PRESETS = [
-  { name: 'Gold', color: '#C9A227' },
+  { name: 'Gold',    color: '#C9A227' },
   { name: 'Emerald', color: '#059669' },
-  { name: 'Sapphire', color: '#2563EB' },
-  { name: 'Ruby', color: '#DC2626' },
-  { name: 'Violet', color: '#7C3AED' },
-  { name: 'Teal', color: '#0891B2' },
+  { name: 'Sapphire',color: '#2563EB' },
+  { name: 'Ruby',    color: '#DC2626' },
+  { name: 'Violet',  color: '#7C3AED' },
+  { name: 'Teal',    color: '#0891B2' },
 ];
 
 export default function ThemePanel() {
   const state = usePortalStore();
-  const { colors, typography, shadows, radiusSm, glassIntensity, layoutDensity } = usePortalTheme();
+  const { colors, typography, radiusSm, shadows, isDark } = usePortalTheme();
+  const { isPhone, isTablet, fontScale, insets } = useBreakpoint();
 
-  const renderOptionGroup = (label: string, children: React.ReactNode) => (
-    <View style={styles.section}>
-      <Text style={[styles.sectionLabel, { color: colors.gold }]}>{label}</Text>
+  const [customHex, setCustomHex] = React.useState(state.accentColor || '#C9A227');
+
+  React.useEffect(() => {
+    setCustomHex(state.accentColor);
+  }, [state.accentColor]);
+
+  // Responsive sizing
+  const headerPad  = isPhone ? 16 : 22;
+  const sectionPad = isPhone ? 14 : 20;
+  const titleSz    = fontScale(isPhone ? 18 : 22);
+  
+  const renderSection = (label: string, children: React.ReactNode) => (
+    <View style={[styles.section, { paddingHorizontal: sectionPad, marginBottom: 24 }]}>
+      <View style={styles.sectionHeaderRow}>
+        <View style={[styles.accentLine, { backgroundColor: colors.gold }]} />
+        <Text style={[styles.sectionLabel, { color: colors.gold, fontSize: fontScale(10) }]}>{label}</Text>
+      </View>
+      <View style={{ height: 12 }} />
       {children}
     </View>
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bgCard }]}>
-      {/* Panel Header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+    <View style={[styles.container, { backgroundColor: colors.bgCard, paddingTop: Platform.OS !== 'web' ? insets.top : 0 }]}>
+      <LinearGradient
+        colors={isDark ? [colors.bgCard, '#121E34'] : ['#FFFFFF', '#F9F7F2']}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* ── Panel Header ── */}
+      <View style={[styles.header, { borderBottomColor: colors.border, padding: headerPad }]}>
         <View style={styles.headerTitleRow}>
-          <Text style={[styles.title, { color: colors.textPrimary, fontFamily: typography.fontSerif }]}>
-            Pro Customizer
+          <Text style={[styles.title, { color: colors.textPrimary, fontFamily: typography.fontMain, fontSize: titleSz, fontWeight: '800' }]}>
+            System Customizer
           </Text>
-          <View style={[styles.badge, { backgroundColor: colors.gold }]}>
-            <Text style={[styles.badgeText, { color: '#07101F' }]}>V9.5</Text>
+          <View style={[styles.badge, { backgroundColor: `${colors.gold}15`, borderColor: `${colors.gold}30`, borderRadius: 6 }]}>
+            <Text style={[styles.badgeText, { color: colors.gold, fontSize: fontScale(8) }]}>PRO</Text>
           </View>
         </View>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Precision UI/UX management system
+        <Text style={[styles.subtitle, { color: colors.textSecondary, fontSize: fontScale(11) }]}>
+          Advanced UI/UX Management Interface
         </Text>
       </View>
 
-      <ScrollView 
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* ── CORE ENGINE ── */}
-        {renderOptionGroup("Core Engine", (
-          <>
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleInfo}>
-                <Text style={[styles.toggleLabel, { color: colors.textPrimary }]}>Dark Universe</Text>
-                <Text style={[styles.toggleSub, { color: colors.textMuted }]}>Deep space aesthetics vs. High-key clarity</Text>
-              </View>
-              <Switch
-                value={state.theme === 'dark'}
-                onValueChange={state.toggleTheme}
-                trackColor={{ false: colors.bg2, true: colors.gold }}
-              />
-            </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+        <View style={{ height: 16 }} />
 
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleInfo}>
-                <Text style={[styles.toggleLabel, { color: colors.textPrimary }]}>Motion Engine</Text>
-                <Text style={[styles.toggleSub, { color: colors.textMuted }]}>Fluid transitions and layout physics</Text>
-              </View>
-              <Switch
-                value={state.animationsEnabled}
-                onValueChange={(val) => state.setThemeProperty('animationsEnabled' as any, val)}
-                trackColor={{ false: colors.bg2, true: colors.gold }}
-              />
-            </View>
-          </>
+        {renderSection('Display Architecture', (
+          <View style={[styles.modeRow, { backgroundColor: colors.bgHover, borderRadius: radiusSm, padding: 8 }]}>
+            <ModeBtn label="LIGHT" active={!isDark} onPress={state.toggleTheme} color={colors.gold} />
+            <ModeBtn label="DARK" active={isDark} onPress={state.toggleTheme} color={colors.sapphire} />
+          </View>
         ))}
 
-        {/* ── ACCENT ARCHITECTURE ── */}
-        {renderOptionGroup("Accent Architecture", (
-          <View style={styles.colorGrid}>
-            {ACCENT_PRESETS.map((preset) => (
+        {renderSection('System Accents', (
+          <View style={styles.swatchGrid}>
+            {ACCENT_PRESETS.map(preset => (
               <TouchableOpacity
                 key={preset.name}
-                style={styles.colorSwatchWrapper}
+                style={[styles.swatch, { 
+                  backgroundColor: preset.color, 
+                  borderColor: state.accentColor === preset.color ? colors.textPrimary : 'transparent',
+                  borderWidth: 2
+                }]}
                 onPress={() => state.setAccentColor(preset.color)}
-              >
-                <View style={[
-                  styles.colorSwatch, 
-                  { backgroundColor: preset.color },
-                  state.accentColor === preset.color && [styles.activeSwatch, { borderColor: colors.textPrimary }]
-                ]}>
-                  {state.accentColor === preset.color && <Text style={styles.checkIcon}>✓</Text>}
-                </View>
-                <Text style={[styles.colorName, { color: colors.textMuted }]}>{preset.name}</Text>
-              </TouchableOpacity>
+              />
             ))}
           </View>
         ))}
 
-        {/* ── OPTICAL PROPERTIES ── */}
-        {renderOptionGroup("Optical Properties", (
-          <View style={styles.sliderSection}>
-            <View style={styles.sliderInfo}>
-              <Text style={[styles.sliderLabel, { color: colors.textPrimary }]}>Glassmorphism Intensity</Text>
-              <Text style={[styles.sliderVal, { color: colors.gold }]}>{Math.round(state.glassIntensity * 100)}%</Text>
-            </View>
-            <View style={styles.sliderActions}>
-              {[0.2, 0.4, 0.6, 0.8, 0.95].map((val) => (
-                <TouchableOpacity
-                  key={val}
-                  style={[
-                    styles.stepBtn,
-                    { backgroundColor: colors.bgHover },
-                    state.glassIntensity === val && { backgroundColor: colors.gold, borderColor: colors.gold }
-                  ]}
-                  onPress={() => state.setThemeProperty('glassIntensity', val)}
-                >
-                  <Text style={[styles.stepText, { color: state.glassIntensity === val ? '#07101F' : colors.textSecondary }]}>
-                    {val * 100}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+        {renderSection('Header Design', (
+          <View style={styles.choiceRow}>
+            <OptionBtn label="SOLID" active={state.headerStyle === 'solid'} onPress={() => state.setThemeProperty('headerStyle', 'solid')} />
+            <OptionBtn label="GRADIENT" active={state.headerStyle === 'gradient'} onPress={() => state.setThemeProperty('headerStyle', 'gradient')} />
+            <OptionBtn label="MINIMAL" active={state.headerStyle === 'minimal'} onPress={() => state.setThemeProperty('headerStyle', 'minimal')} />
           </View>
         ))}
 
-        {/* ── LAYOUT DENSITY ── */}
-        {renderOptionGroup("Layout Density", (
-          <View style={styles.choiceGrid}>
-            <TouchableOpacity
-              style={[
-                styles.choiceBtn,
-                { backgroundColor: colors.bg2, borderColor: colors.border },
-                state.layoutDensity === 'compact' && { backgroundColor: colors.goldUltra, borderColor: colors.gold }
-              ]}
-              onPress={() => state.setThemeProperty('layoutDensity', 'compact')}
-            >
-              <Text style={[styles.choiceText, { color: state.layoutDensity === 'compact' ? colors.gold : colors.textSecondary }]}>
-                Compact (Pro)
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.choiceBtn,
-                { backgroundColor: colors.bg2, borderColor: colors.border },
-                state.layoutDensity === 'relaxed' && { backgroundColor: colors.goldUltra, borderColor: colors.gold }
-              ]}
-              onPress={() => state.setThemeProperty('layoutDensity', 'relaxed')}
-            >
-              <Text style={[styles.choiceText, { color: state.layoutDensity === 'relaxed' ? colors.gold : colors.textSecondary }]}>
-                Relaxed
-              </Text>
-            </TouchableOpacity>
+        {renderSection('Sidebar Surface', (
+          <View style={styles.choiceRow}>
+            <OptionBtn label="SOLID" active={state.sidebarBgStyle === 'solid'} onPress={() => state.setThemeProperty('sidebarBgStyle', 'solid')} />
+            <OptionBtn label="MESH" active={state.sidebarBgStyle === 'mesh'} onPress={() => state.setThemeProperty('sidebarBgStyle', 'mesh')} />
+            <OptionBtn label="GLASS" active={state.sidebarBgStyle === 'glass'} onPress={() => state.setThemeProperty('sidebarBgStyle', 'glass')} />
           </View>
         ))}
 
-        {/* ── COMPONENT THEMES ── */}
-        {renderOptionGroup("Component Themes", (
+        {renderSection('Card Shadow Engine', (
+          <View style={styles.choiceRow}>
+            <OptionBtn label="NONE" active={state.cardShadowIntensity === 'none'} onPress={() => state.setThemeProperty('cardShadowIntensity', 'none')} />
+            <OptionBtn label="SOFT" active={state.cardShadowIntensity === 'soft'} onPress={() => state.setThemeProperty('cardShadowIntensity', 'soft')} />
+            <OptionBtn label="DEEP" active={state.cardShadowIntensity === 'deep'} onPress={() => state.setThemeProperty('cardShadowIntensity', 'deep')} />
+          </View>
+        ))}
+
+        {renderSection('Global Spacing', (
+          <View style={styles.densityRow}>
+            <DensityBtn label="ULTRA-COMPACT" active={state.layoutDensity === 'ultra-compact'} onPress={() => state.setThemeProperty('layoutDensity', 'ultra-compact')} />
+            <DensityBtn label="COMPACT" active={state.layoutDensity === 'compact'} onPress={() => state.setThemeProperty('layoutDensity', 'compact')} />
+            <DensityBtn label="RELAXED" active={state.layoutDensity === 'relaxed'} onPress={() => state.setThemeProperty('layoutDensity', 'relaxed')} />
+            <DensityBtn label="ULTRA-RELAXED" active={state.layoutDensity === 'ultra-relaxed'} onPress={() => state.setThemeProperty('layoutDensity', 'ultra-relaxed')} />
+          </View>
+        ))}
+
+        {renderSection('Typography Scaling', (
+          <View style={styles.choiceRow}>
+            <OptionBtn label="LIGHT" active={state.fontWeightScale === 'light'} onPress={() => state.setThemeProperty('fontWeightScale', 'light')} />
+            <OptionBtn label="REGULAR" active={state.fontWeightScale === 'normal'} onPress={() => state.setThemeProperty('fontWeightScale', 'normal')} />
+            <OptionBtn label="BOLD" active={state.fontWeightScale === 'bold'} onPress={() => state.setThemeProperty('fontWeightScale', 'bold')} />
+          </View>
+        ))}
+        
+        {renderSection('Typography Advanced', (
+          <View style={styles.densityRow}>
+            <OptionBtn label="TIGHT" active={state.lineHeightScale === 'tight'} onPress={() => state.setThemeProperty('lineHeightScale', 'tight')} />
+            <OptionBtn label="NORMAL" active={state.lineHeightScale === 'normal'} onPress={() => state.setThemeProperty('lineHeightScale', 'normal')} />
+            <OptionBtn label="LOOSE" active={state.lineHeightScale === 'loose'} onPress={() => state.setThemeProperty('lineHeightScale', 'loose')} />
+          </View>
+        ))}
+        
+        {renderSection('Letter Spacing', (
+          <View style={styles.densityRow}>
+            <OptionBtn label="TIGHT" active={state.letterSpacingScale === 'tight'} onPress={() => state.setThemeProperty('letterSpacingScale', 'tight')} />
+            <OptionBtn label="NORMAL" active={state.letterSpacingScale === 'normal'} onPress={() => state.setThemeProperty('letterSpacingScale', 'normal')} />
+            <OptionBtn label="WIDE" active={state.letterSpacingScale === 'wide'} onPress={() => state.setThemeProperty('letterSpacingScale', 'wide')} />
+          </View>
+        ))}
+
+        {renderSection('Corner Physics', (
+          <View style={styles.choiceRow}>
+            {[4, 8, 14, 20].map(r => (
+              <OptionBtn key={r} label={`${r}PX`} active={state.radius === r} onPress={() => state.setRadius(r)} />
+            ))}
+          </View>
+        ))}
+
+        {renderSection('Motion & Effects', (
           <View style={{ gap: 12 }}>
-            <View style={styles.subToggleRow}>
-              <Text style={[styles.subToggleLabel, { color: colors.textSecondary }]}>Sidebar Style</Text>
-              <View style={styles.miniChoice}>
-                <TouchableOpacity 
-                  onPress={() => state.setThemeProperty('sidebarTheme', 'standard')}
-                  style={[styles.miniBtn, state.sidebarTheme === 'standard' && { backgroundColor: colors.gold }]}
-                >
-                  <Text style={[styles.miniText, state.sidebarTheme === 'standard' && { color: '#07101F' }]}>STD</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  onPress={() => state.setThemeProperty('sidebarTheme', 'premium')}
-                  style={[styles.miniBtn, state.sidebarTheme === 'premium' && { backgroundColor: colors.gold }]}
-                >
-                  <Text style={[styles.miniText, state.sidebarTheme === 'premium' && { color: '#07101F' }]}>PRE</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.subToggleRow}>
-              <Text style={[styles.subToggleLabel, { color: colors.textSecondary }]}>Header Style</Text>
-              <View style={styles.miniChoice}>
-                <TouchableOpacity 
-                  onPress={() => state.setThemeProperty('topHeaderTheme', 'standard')}
-                  style={[styles.miniBtn, state.topHeaderTheme === 'standard' && { backgroundColor: colors.gold }]}
-                >
-                  <Text style={[styles.miniText, state.topHeaderTheme === 'standard' && { color: '#07101F' }]}>STD</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  onPress={() => state.setThemeProperty('topHeaderTheme', 'glass')}
-                  style={[styles.miniBtn, state.topHeaderTheme === 'glass' && { backgroundColor: colors.gold }]}
-                >
-                  <Text style={[styles.miniText, state.topHeaderTheme === 'glass' && { color: '#07101F' }]}>GLS</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            <ToggleRow label="Interface Animations" value={state.animationsEnabled} onToggle={v => state.setThemeProperty('animationsEnabled', v)} />
+            <ToggleRow label="Premium Glow (High Performance)" value={state.glowEnabled} onToggle={v => state.setThemeProperty('glowEnabled', v)} />
           </View>
         ))}
       </ScrollView>
 
-      {/* Footer */}
-      <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <TouchableOpacity 
-          style={[styles.resetBtn, { backgroundColor: colors.bgHover }]}
-          onPress={() => {
-            state.setAccentColor('#C9A227');
-            state.setThemeProperty('glassIntensity', 0.8);
-            state.setThemeProperty('layoutDensity', 'relaxed');
-          }}
-        >
-          <Text style={[styles.resetText, { color: colors.textSecondary }]}>Defaults</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.applyBtn, { backgroundColor: colors.gold }]}
-          onPress={() => state.setOverlay('isThemePanelOpen', false)}
-        >
-          <Text style={styles.applyText}>Finalize UI</Text>
+      {/* ── Footer ── */}
+      <View style={[styles.footer, { borderTopColor: colors.border, paddingBottom: (Platform.OS !== 'web' ? insets.bottom : 0) + 16 }]}>
+        <TouchableOpacity style={[styles.applyBtn, { backgroundColor: colors.gold, borderRadius: radiusSm }]} onPress={() => state.setOverlay('isThemePanelOpen', false)}>
+          <Text style={styles.applyText}>SYNC ENGINE SETTINGS</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
+function ModeBtn({ label, active, onPress, color }: any) {
+  const { colors, radiusSm } = usePortalTheme();
+  return (
+    <TouchableOpacity onPress={onPress} style={[styles.modeBtn, { backgroundColor: active ? colors.bgCard : 'transparent', borderRadius: radiusSm - 4 }]} activeOpacity={0.7}>
+      <Text style={{ color: active ? color : colors.textMuted, fontWeight: '800', fontSize: 10 }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function DensityBtn({ label, active, onPress }: any) {
+  const { colors, radiusSm } = usePortalTheme();
+  return (
+    <TouchableOpacity onPress={onPress} style={[styles.densityBtn, { backgroundColor: active ? colors.gold : colors.bgHover, borderRadius: radiusSm }]} activeOpacity={0.7}>
+      <Text style={{ color: active ? '#07101F' : colors.textSecondary, fontWeight: '800', fontSize: 10 }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function OptionBtn({ label, active, onPress }: any) {
+  const { colors, radiusSm } = usePortalTheme();
+  return (
+    <TouchableOpacity onPress={onPress} style={[styles.optionBtn, { 
+      backgroundColor: active ? `${colors.gold}15` : colors.bgHover, 
+      borderColor: active ? colors.gold : colors.border,
+      borderRadius: radiusSm - 2 
+    }]} activeOpacity={0.7}>
+      <Text style={{ color: active ? colors.gold : colors.textMuted, fontWeight: '700', fontSize: 10 }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function ToggleRow({ label, value, onToggle }: any) {
+  const { colors } = usePortalTheme();
+  return (
+    <View style={styles.toggleRow}>
+      <Text style={{ color: colors.textPrimary, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+      <Switch value={value} onValueChange={onToggle} trackColor={{ false: colors.bgHover, true: colors.gold }} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { padding: 24, borderBottomWidth: 1 },
-  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  subtitle: { fontSize: 13, marginTop: 6, opacity: 0.8 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
-  badgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  scrollContent: { padding: 24 },
-  section: { marginBottom: 32 },
-  sectionLabel: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 16 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-  toggleInfo: { flex: 1, marginRight: 16 },
-  toggleLabel: { fontSize: 15, fontWeight: '600' },
-  toggleSub: { fontSize: 12, marginTop: 2 },
-  colorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  colorSwatchWrapper: { alignItems: 'center', width: '30%' },
-  colorSwatch: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  activeSwatch: { borderWidth: 3 },
-  checkIcon: { color: '#FFF', fontSize: 16, fontWeight: '800' },
-  colorName: { fontSize: 10, marginTop: 6, fontWeight: '600' },
-  sliderSection: { gap: 16 },
-  sliderInfo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sliderLabel: { fontSize: 14, fontWeight: '600' },
-  sliderVal: { fontSize: 14, fontWeight: '800' },
-  sliderActions: { flexDirection: 'row', gap: 8 },
-  stepBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: 'transparent' },
-  stepText: { fontSize: 11, fontWeight: '700' },
-  choiceGrid: { flexDirection: 'row', gap: 8 },
-  choiceBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10, borderWidth: 1 },
-  choiceText: { fontSize: 12, fontWeight: '700' },
-  subToggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  subToggleLabel: { fontSize: 13, fontWeight: '600' },
-  miniChoice: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: 8, padding: 4 },
-  miniBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  miniText: { fontSize: 10, fontWeight: '800', color: 'rgba(255,255,255,0.4)' },
-  footer: { padding: 24, flexDirection: 'row', gap: 12, borderTopWidth: 1 },
-  resetBtn: { flex: 1, height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  applyBtn: { flex: 2, height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  resetText: { fontSize: 14, fontWeight: '600' },
-  applyText: { color: '#07101F', fontSize: 14, fontWeight: '700' },
+  header: { borderBottomWidth: 1 },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1 },
+  subtitle: { marginTop: 4, opacity: 0.8 },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, marginLeft: 10, borderWidth: 1 },
+  badgeText: { fontWeight: '900', letterSpacing: 0.5 },
+  section: {},
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  accentLine: { width: 3, height: 12, borderRadius: 2 },
+  sectionLabel: { fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  modeRow: { flexDirection: 'row', gap: 8 },
+  modeBtn: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center' },
+  swatchGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  swatch: { width: 40, height: 40, borderRadius: 8 },
+  choiceRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  optionBtn: { flex: 1, minWidth: 80, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  densityRow: { flexDirection: 'row', gap: 10 },
+  densityBtn: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  footer: { paddingHorizontal: 20, paddingTop: 16, borderTopWidth: 1 },
+  applyBtn: { height: 48, alignItems: 'center', justifyContent: 'center' },
+  applyText: { color: '#07101F', fontWeight: '900', fontSize: 12, letterSpacing: 1 },
 });

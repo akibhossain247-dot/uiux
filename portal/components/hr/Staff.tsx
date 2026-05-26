@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { usePortalTheme } from '../../context/theme';
 import { usePortalStore } from '../../context/PortalState';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 import StaffEntry from './StaffEntry';
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -160,10 +161,9 @@ const initialStaff: StaffMember[] = NAMES.map((name, i) => {
 // ═══════════════════════════════════════════════════════════════════════
 
 export default function Staff() {
-  const { colors, typography, shadows } = usePortalTheme();
+  const { colors, typography, shadows, spacing, radiusSm } = usePortalTheme();
   const { activeTab } = usePortalStore();
-  const { width } = useWindowDimensions();
-  const isMobile = width < 768;
+  const { width, isPhone, isTablet, isDesktop } = useBreakpoint();
 
   const [staff, setStaff] = useState<StaffMember[]>(initialStaff);
   const [search, setSearch] = useState('');
@@ -226,15 +226,15 @@ export default function Staff() {
     <View style={{ flex: 1 }}>
 
       {/* ── COMMAND HEADER ── */}
-      <View style={[sx.commandHeader, { backgroundColor: colors.bgCard2, borderColor: colors.borderActive }]}>
+      <View style={[sx.commandHeader, { backgroundColor: colors.bgCard2, borderColor: colors.borderActive, padding: isPhone ? 12 : 16 }]}>
 
         {/* Brand + Live pill */}
         <View style={sx.brandRow}>
-          <View style={[sx.brandIcon, { backgroundColor: `${colors.gold}18`, borderColor: `${colors.gold}40` }]}>
-            <Text style={{ fontSize: 22 }}>👥</Text>
+          <View style={[sx.brandIcon, { backgroundColor: `${colors.gold}18`, borderColor: `${colors.gold}40`, width: isPhone ? 40 : 48, height: isPhone ? 40 : 48 }]}>
+            <Text style={{ fontSize: isPhone ? 18 : 22 }}>👥</Text>
           </View>
           <View>
-            <Text style={[sx.brandTitle, { color: colors.textPrimary, fontFamily: typography.fontSerif }]}>Staff Command</Text>
+            <Text style={[sx.brandTitle, { color: colors.textPrimary, fontFamily: typography.fontSerif, fontSize: isPhone ? 16 : 18 }]}>Staff Command</Text>
             <View style={sx.livePill}>
               <View style={[sx.liveDot, { backgroundColor: colors.emerald }]} />
               <Text style={[sx.liveLabel, { color: colors.textMuted }]}>LIVE WORKFORCE</Text>
@@ -242,31 +242,20 @@ export default function Staff() {
           </View>
         </View>
 
-        {/* Search + filters row (desktop) */}
-        {!isMobile && (
-          <View style={sx.toolbarRow}>
+        {/* Search + filters row */}
+        {(!isPhone) && (
+          <View style={[sx.toolbarRow, { display: 'flex' }]}>
             {/* Search */}
-            <View style={[sx.searchBox, { backgroundColor: `${colors.bg2}90`, borderColor: colors.border }]}>
+            <View style={[sx.searchBox, { backgroundColor: `${colors.bg2}90`, borderColor: colors.border, flex: isTablet ? 1 : 2 }]}>
               <Text style={{ fontSize: 13, opacity: 0.5 }}>🔍</Text>
               <TextInput
                 style={[sx.searchInput, { color: colors.textPrimary }]}
-                placeholder="Search name, ID, role…"
+                placeholder="Search..."
                 placeholderTextColor={`${colors.textMuted}80`}
                 value={search}
                 onChangeText={setSearch}
               />
-              {search.length > 0 && (
-                <TouchableOpacity onPress={() => setSearch('')}>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>✕</Text>
-                </TouchableOpacity>
-              )}
             </View>
-
-            {/* Org dropdowns */}
-            <FilterPill label="COMPANY" value={selCompany} options={companies} onSelect={setSelCompany} colors={colors} />
-            <FilterPill label="SISTER CO" value={selSister} options={sisters} onSelect={setSelSister} colors={colors} />
-            <FilterPill label="BRANCH" value={selBranch} options={branches} onSelect={setSelBranch} colors={colors} />
-            <FilterPill label="PROJECT" value={selProject} options={projects} onSelect={setSelProject} colors={colors} />
 
             {/* Staff filters */}
             <FilterPill label="DEPT" value={selDept} options={depts} onSelect={setSelDept} colors={colors} />
@@ -275,21 +264,19 @@ export default function Staff() {
         )}
 
         {/* KPI strip */}
-        {!isMobile && (
-          <View style={sx.kpiStrip}>
-            {[
-              { label: 'TOTAL', val: staff.length, accent: colors.gold },
-              { label: 'ACTIVE', val: staff.filter(s => s.status === 'Active').length, accent: colors.emerald },
-              { label: 'ON SITE', val: staff.filter(s => s.status === 'On Site').length, accent: colors.amber },
-              { label: 'LEAVE', val: staff.filter(s => s.status === 'Leave').length, accent: colors.ruby },
-            ].map(k => (
-              <View key={k.label} style={[sx.kpiBadge, { borderColor: `${k.accent}30`, backgroundColor: `${k.accent}10` }]}>
-                <Text style={{ fontSize: 8, fontWeight: '900', color: k.accent, letterSpacing: 1.2 }}>{k.label}</Text>
-                <Text style={{ fontSize: 20, fontWeight: '900', color: k.accent, fontFamily: typography.fontMono }}>{k.val}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+        <View style={[sx.kpiStrip, { display: 'flex', marginTop: isPhone ? 8 : 0, width: isPhone ? '100%' : 'auto', justifyContent: 'space-around' }]}>
+          {[
+            { label: 'TOTAL', val: staff.length, accent: colors.gold },
+            { label: 'ACTIVE', val: staff.filter(s => s.status === 'Active').length, accent: colors.emerald },
+            { label: 'ON SITE', val: staff.filter(s => s.status === 'On Site').length, accent: colors.amber },
+            { label: 'LEAVE', val: staff.filter(s => s.status === 'Leave').length, accent: colors.ruby },
+          ].map(k => (
+            <View key={k.label} style={[sx.kpiBadge, { borderColor: `${k.accent}30`, backgroundColor: `${k.accent}10`, paddingHorizontal: isPhone ? 8 : 12 }]}>
+              <Text style={{ fontSize: isPhone ? 7 : 8, fontWeight: '900', color: k.accent, letterSpacing: 1.2 }}>{k.label}</Text>
+              <Text style={{ fontSize: isPhone ? 16 : 20, fontWeight: '900', color: k.accent, fontFamily: typography.fontMono }}>{k.val}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       {/* ── CONTENT ── */}
@@ -1407,17 +1394,17 @@ function StaffDirectoryTable({ staff, colors, typography, shadows }: any) {
           <View style={[panel.badge, { backgroundColor: `${colors.emerald}15`, borderColor: `${colors.emerald}25` }]}>      
             <Text style={{ fontSize: 10, fontWeight: '900', color: colors.emerald }}>{selectedCount} SELECTED</Text>
           </View>
-          <TouchableOpacity onPress={toggleSelectAll} style={[panel.primaryBtn, { backgroundColor: `${colors.primary}12`, borderColor: `${colors.primary}25` }]}>      
-            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>{allSelected ? 'UNSELECT ALL' : 'SELECT ALL'}</Text>
+          <TouchableOpacity onPress={toggleSelectAll} style={[panel.primaryBtn, { backgroundColor: `${colors.gold}12`, borderColor: `${colors.gold}25`, borderWidth: 1 }]}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.gold }}>{allSelected ? 'UNSELECT ALL' : 'SELECT ALL'}</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ minHeight: 0 }}>
         <View style={{ minWidth: 980 }}>
-          <View style={[panel.tableHeader, { backgroundColor: `${colors.bg2}30`, borderBottomColor: colors.border }]}>      
-            <TouchableOpacity onPress={toggleSelectAll} style={[panel.checkbox, { marginRight: 16, borderColor: allSelected ? colors.primary : colors.border, backgroundColor: allSelected ? `${colors.primary}20` : colors.bgCard }]}>      
-              <Text style={{ fontSize: 10, color: allSelected ? colors.primary : colors.textMuted }}>{allSelected ? '✓' : ''}</Text>
+          <View style={[panel.tableHeader, { backgroundColor: `${colors.bg2}30`, borderBottomColor: colors.border }]}>
+            <TouchableOpacity onPress={toggleSelectAll} style={[panel.checkbox, { marginRight: 16, borderColor: allSelected ? colors.gold : colors.border, backgroundColor: allSelected ? `${colors.gold}20` : colors.bgCard }]}>
+              <Text style={{ fontSize: 10, color: allSelected ? colors.gold : colors.textMuted }}>{allSelected ? '✓' : ''}</Text>
             </TouchableOpacity>
             {tableHeaders.map((header) => (
               <Text key={header.label} style={[panel.th, { flex: header.flex, fontSize: 10, color: colors.textMuted, textTransform: 'uppercase' }]}>{header.label}</Text>
@@ -1432,10 +1419,10 @@ function StaffDirectoryTable({ staff, colors, typography, shadows }: any) {
                 key={s.id}
                 activeOpacity={0.85}
                 onPress={() => toggleRow(s.id)}
-                style={[panel.tableRow, { borderBottomColor: colors.border, backgroundColor: checked ? `${colors.primary}08` : colors.bgCard }]}
-              >      
-                <View style={[panel.checkbox, { marginRight: 16, borderColor: checked ? colors.primary : colors.border, backgroundColor: checked ? `${colors.primary}20` : colors.bgCard }]}>      
-                  <Text style={{ fontSize: 10, color: checked ? colors.primary : colors.textMuted }}>{checked ? '✓' : ''}</Text>
+                style={[panel.tableRow, { borderBottomColor: colors.border, backgroundColor: checked ? `${colors.gold}08` : colors.bgCard, borderLeftWidth: checked ? 3 : 0, borderLeftColor: colors.gold }]}
+              >
+                <View style={[panel.checkbox, { marginRight: 16, borderColor: checked ? colors.gold : colors.border, backgroundColor: checked ? `${colors.gold}20` : colors.bgCard }]}>
+                  <Text style={{ fontSize: 10, color: checked ? colors.gold : colors.textMuted }}>{checked ? '✓' : ''}</Text>
                 </View>
                 <View style={{ flex: 2.2, flexDirection: 'row', alignItems: 'center', gap: 12 }}>      
                   <View style={[rs.miniAvatar, { backgroundColor: `${s.color}20`, borderColor: `${s.color}40` }]}>      
@@ -1454,8 +1441,8 @@ function StaffDirectoryTable({ staff, colors, typography, shadows }: any) {
                   <Text style={{ fontSize: 9, color: statusColor, fontWeight: '700' }}>{s.status}</Text>
                 </View>
                 <Text style={[panel.td, { flex: 0.9, color: colors.sapphire, fontWeight: '700' }]}>🔗</Text>
-                <TouchableOpacity style={[panel.actionBtn, { backgroundColor: `${colors.primary}12`, borderColor: `${colors.primary}25`, height: 32, justifyContent: 'center' }]}>      
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: colors.primary }}>VIEW</Text>
+                <TouchableOpacity style={[panel.actionBtn, { backgroundColor: `${colors.gold}12`, borderColor: `${colors.gold}25`, height: 32, justifyContent: 'center' }]}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: colors.gold }}>VIEW</Text>
                 </TouchableOpacity>
               </TouchableOpacity>
             );
@@ -1798,6 +1785,9 @@ const panel = StyleSheet.create({
   },
   th: { fontSize: 10, fontWeight: '900', letterSpacing: 1 },
   td: { fontSize: 13, fontWeight: '600' },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
 
 const modal = StyleSheet.create({

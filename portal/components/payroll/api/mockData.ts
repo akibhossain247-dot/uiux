@@ -2,7 +2,7 @@
 // ENTERPRISE MOCK DATA - Payroll & HR Domain
 // ============================================================
 
-export interface Employee {
+interface Employee {
   id: string;
   name: string;
   role: string;
@@ -134,3 +134,9 @@ export const DEPT_COSTING = DEPARTMENTS.map(d => ({
   cost: 250000 + (Math.random() * 500000),
   headcount: 20 + Math.floor(Math.random() * 60)
 }));
+
+export const ACCOUNT_LINKS = [
+  { id: 'xero', provider: 'Xero', status: 'connected', lastSync: '2026-05-19 18:42', autoSync: true },
+  { id: 'sap', provider: 'SAP BusinessOne', status: 'connected', lastSync: '2026-05-20 09:15', autoSync: true },
+  { id: 'quickbooks', provider: 'QuickBooks', status: 'disconnected', lastSync: '—', autoSync: false },
+];

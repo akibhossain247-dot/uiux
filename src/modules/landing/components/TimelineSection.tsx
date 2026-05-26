@@ -3,19 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   Platform,
   Animated,
-  ScrollView,
 } from 'react-native';
-
-const { width, height } = Dimensions.get('window');
-const isMobile = width < 768;
-const isTablet = width >= 768 && width < 1024;
-const isDesktop = width >= 1024;
-
-const CARD_W = isMobile ? width : isTablet ? width * 0.45 : 520;
-const LINE_X = isMobile ? 28 : isTablet ? width * 0.5 : width * 0.5;
+import { useResponsive } from '@/shared/hooks/useResponsive';
 
 const colors = {
   gold: '#C9A227',
@@ -77,6 +68,8 @@ const milestones = [
 ];
 
 function MilestoneCard({ milestone, index }: { milestone: typeof milestones[0]; index: number }) {
+  const responsive = useResponsive();
+  const { isMobile } = responsive;
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -94,7 +87,6 @@ function MilestoneCard({ milestone, index }: { milestone: typeof milestones[0]; 
   });
 
   const isLeft = milestone.side === 'left';
-  const isRight = !isLeft;
 
   // Mobile: single column stacked left
   // Tablet/Desktop: alternating left/right of center line
@@ -107,7 +99,11 @@ function MilestoneCard({ milestone, index }: { milestone: typeof milestones[0]; 
   return (
     <View style={[styles.milestoneRow, isMobile && styles.milestoneRowMobile]}>
       {/* Center vertical line node */}
-      <View style={styles.nodeWrap}>
+      <View style={[styles.nodeWrap, {
+        left: isMobile ? 16 : '50%',
+        top: isMobile ? 24 : 40,
+        marginLeft: isMobile ? 0 : -12,
+      }]}>
         <View style={[styles.nodeOuter, milestone.isActive && styles.nodeOuterActive]}>
           <View style={[styles.nodeInner, milestone.isActive && styles.nodeInnerActive]} />
         </View>
@@ -132,7 +128,7 @@ function MilestoneCard({ milestone, index }: { milestone: typeof milestones[0]; 
         </View>
 
         {/* Title */}
-        <Text style={styles.cardTitle}>{milestone.title}</Text>
+        <Text style={[styles.cardTitle, { fontSize: isMobile ? 17 : 20, lineHeight: isMobile ? 22 : 26 }]}>{milestone.title}</Text>
 
         {/* Divider */}
         <View style={styles.cardDivider} />
@@ -157,6 +153,8 @@ function MilestoneCard({ milestone, index }: { milestone: typeof milestones[0]; 
 }
 
 export default function TimelineSection() {
+  const responsive = useResponsive();
+  const { isMobile, isTablet, margin } = responsive;
   const headerAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -187,6 +185,9 @@ export default function TimelineSection() {
         style={[
           styles.header,
           {
+            paddingTop: isMobile ? 48 : 88,
+            paddingBottom: isMobile ? 36 : 64,
+            paddingHorizontal: margin,
             opacity: headerAnim,
             transform: [
               {
@@ -219,7 +220,7 @@ export default function TimelineSection() {
       </Animated.View>
 
       {/* Timeline body */}
-      <View style={styles.timelineBody}>
+      <View style={[styles.timelineBody, { paddingHorizontal: isMobile ? 0 : margin }]}>
         {/* Central vertical spine */}
         {!isMobile && <View style={styles.spine} />}
 
@@ -238,14 +239,11 @@ export default function TimelineSection() {
   );
 }
 
-const SPINE_LEFT = isMobile ? 28 : '50%';
-
 const styles = StyleSheet.create({
   root: {
     backgroundColor: colors.navy,
     flex: 1,
     overflow: 'hidden',
-    // intentionally no padding/margin/gap
   },
 
   gridOverlay: {
@@ -263,9 +261,6 @@ const styles = StyleSheet.create({
   // ─── HEADER ───────────────────────────────────────────────────────────────
   header: {
     alignItems: 'center',
-    paddingTop: isMobile ? 72 : 120,
-    paddingBottom: isMobile ? 60 : 96,
-    paddingHorizontal: isMobile ? 24 : 48,
   },
 
   eyebrowWrap: {
@@ -289,8 +284,6 @@ const styles = StyleSheet.create({
 
   headlineWrap: {
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: isMobile ? 36 : isTablet ? 52 : 68,
-    lineHeight: isMobile ? 42 : isTablet ? 60 : 76,
     fontWeight: '700',
     textAlign: 'center',
     letterSpacing: -1,
@@ -299,19 +292,16 @@ const styles = StyleSheet.create({
   headlineWhite: {
     color: colors.white,
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: isMobile ? 36 : isTablet ? 52 : 68,
     fontWeight: '700',
   },
   headlineGold: {
     color: colors.gold,
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: isMobile ? 36 : isTablet ? 52 : 68,
     fontWeight: '700',
     fontStyle: 'italic',
   },
 
   subheadline: {
-    fontSize: isMobile ? 14 : 15.5,
     color: colors.muted,
     lineHeight: 28,
     textAlign: 'center',
@@ -322,7 +312,6 @@ const styles = StyleSheet.create({
   timelineBody: {
     position: 'relative',
     paddingBottom: 80,
-    paddingHorizontal: isMobile ? 0 : 40,
   },
 
   spine: {
@@ -339,7 +328,6 @@ const styles = StyleSheet.create({
   milestoneRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    minHeight: isMobile ? 0 : 200,
     position: 'relative',
   },
   milestoneRowMobile: {
@@ -349,11 +337,8 @@ const styles = StyleSheet.create({
   // ─── NODE ─────────────────────────────────────────────────────────────────
   nodeWrap: {
     position: 'absolute',
-    left: isMobile ? 16 : '50%',
-    top: isMobile ? 24 : 40,
     width: 24,
     height: 24,
-    marginLeft: isMobile ? 0 : -12,
     zIndex: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -479,12 +464,10 @@ const styles = StyleSheet.create({
 
   // Card content
   cardTitle: {
-    fontSize: isMobile ? 17 : 20,
     fontWeight: '700',
     color: colors.white,
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
     letterSpacing: 0.2,
-    lineHeight: isMobile ? 22 : 26,
     marginBottom: 14,
   },
   cardDivider: {

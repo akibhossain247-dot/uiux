@@ -21,36 +21,20 @@ import { C, F } from '@/shared/theme/tokens';
  * ─────────────────────────────────────────────────────────────
  */
 
+import { BP, usePortalResponsive } from '@portal/hooks/usePortalResponsive';
+
+export const useResponsive = usePortalResponsive;
+
+/**
+ * ─────────────────────────────────────────────────────────────
+ * AuthComponents.tsx  —  S&P Group Portal
+ * Shared high-performance components for all Auth screens.
+ * Design-token driven, fully responsive, zero external icon deps.
+ * ─────────────────────────────────────────────────────────────
+ */
+
 // ── Responsive hook ───────────────────────────────────────────
-export type ResponsiveFn = (
-  xs: number, sm?: number, md?: number, lg?: number, xl?: number,
-) => number;
-
-export function useResponsive() {
-  const win = Dimensions.get('window');
-  const [width, setWidth] = React.useState(win.width);
-
-  useEffect(() => {
-    const sub = Dimensions.addEventListener('change', ({ window }) => setWidth(window.width));
-    return () => sub.remove();
-  }, []);
-
-  const r = useCallback<ResponsiveFn>((xs, sm, md, lg, xl) => {
-    if (width >= 1440 && xl !== undefined) return xl;
-    if (width >= 1024 && lg !== undefined) return lg;
-    if (width >= 768 && md !== undefined) return md;
-    if (width >= 480 && sm !== undefined) return sm;
-    return xs;
-  }, [width]);
-
-  return {
-    width,
-    showSplit: width >= 768,
-    isDesktop: width >= 1024,
-    isXL: width >= 1440,
-    r,
-  };
-}
+// (Replaced with unified hook above)
 
 // ── Icon components (pure View, no deps) ─────────────────────
 
@@ -269,7 +253,7 @@ export function Select({ label, placeholder, value, onSelect, options, inputHeig
   const selectedLabel = options.find(o => o.value === value)?.label || placeholder;
 
   return (
-    <View style={fieldSt.wrapper}>
+    <View style={[fieldSt.wrapper, { zIndex: isOpen ? 9999 : 1, elevation: isOpen ? 9999 : 1 }]}>
       <Text style={[fieldSt.label, { fontSize: labelSize, marginBottom: 7 }]}>{label}</Text>
       <TouchableOpacity 
         activeOpacity={0.9} 
@@ -286,7 +270,7 @@ export function Select({ label, placeholder, value, onSelect, options, inputHeig
       </TouchableOpacity>
       
       {isOpen && (
-        <View style={[selectSt.dropdown, { borderRadius: radius, top: inputHeight + 40 }]}>
+        <View style={[selectSt.dropdown, { borderRadius: radius, top: inputHeight + 35 }]}>
           {options.map(opt => (
             <TouchableOpacity 
               key={opt.value} 
@@ -308,7 +292,16 @@ const selectSt = StyleSheet.create({
   dropdown: { 
     position: 'absolute', left: 0, right: 0, backgroundColor: '#0d1e35', 
     borderWidth: 1, borderColor: 'rgba(201,150,58,0.22)', zIndex: 1000,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 20,
+    ...Platform.select({
+      web: { boxShadow: '0 10px 20px rgba(0,0,0,0.5)' } as any,
+      default: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.5,
+        shadowRadius: 20,
+      }
+    }),
+    elevation: 20,
   },
   option: { padding: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(253,250,245,0.05)' },
   optionText: { fontFamily: F.sansMed },
@@ -657,7 +650,7 @@ const spinSt = StyleSheet.create({
 });
 
 const fieldSt = StyleSheet.create({
-  wrapper: { marginBottom: 16 },
+  wrapper: { marginBottom: 0 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 },
   label: { fontFamily: F.sansBold, color: C.muted, letterSpacing: 1.8, textTransform: 'uppercase' },
   hint: { fontFamily: F.sans, color: 'rgba(253,250,245,0.22)', letterSpacing: 0.5 },

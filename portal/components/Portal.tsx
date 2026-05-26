@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Animated, Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { usePortalStore } from '@portal/context/PortalState';
 import PortalLayout from '@portal/components/layout/PortalLayout';
 import { usePortalTheme } from '@portal/context/theme';
-import { resolveComponent } from './ModuleRegistry';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
+import { resolveComponent, findMenuIdByPath, ModuleSkeleton } from './ModuleRegistry';
 import AppSwitcherDropdown from '@portal/components/ui/AppSwitcherDropdown';
 import ThemePanel from '@portal/components/ui/ThemePanel';
 import UserDropdown from '@portal/components/ui/UserDropdown';
 import NotificationPanel from '@portal/components/ui/NotificationPanel';
+import { ThemeProvider } from '@portal/context/ThemeProvider';
 
 interface PortalProps {
   initialRoute?: string;
@@ -16,7 +18,7 @@ interface PortalProps {
 }
 
 function routeToTab(route: string) {
-  return route.split('/').filter(Boolean).pop() || 'dashboard';
+  return findMenuIdByPath(route);
 }
 
 export default function Portal({ initialRoute = 'dashboard', onNavigate: externalOnNavigate }: PortalProps) {
@@ -32,13 +34,13 @@ export default function Portal({ initialRoute = 'dashboard', onNavigate: externa
   const setOverlay = usePortalStore(s => s.setOverlay);
 
   const { colors, animationsEnabled, shadows, isDark } = usePortalTheme();
-  const { width, height } = useWindowDimensions();
+  const { width, height, isPhone, isTablet, isDesktop } = useBreakpoint();
 
   const panelWidth = React.useMemo(() => {
-    if (width >= 1280) return 500;
-    if (width >= 768) return Math.min(460, Math.round(width * 0.72));
+    if (isDesktop) return 500;
+    if (isTablet) return Math.min(460, Math.round(width * 0.72));
     return width;
-  }, [width]);
+  }, [width, isTablet, isDesktop]);
 
   const themePanelSlide = React.useRef(new Animated.Value(width)).current;
   const notifPanelSlide = React.useRef(new Animated.Value(width)).current;
@@ -88,14 +90,11 @@ export default function Portal({ initialRoute = 'dashboard', onNavigate: externa
     ]).start();
   }, [
     animationsEnabled,
-    notifPanelSlide,
-    overlayOpacity,
-    panelWidth,
     isNotifOpen,
     isThemePanelOpen,
     isUserDropOpen,
-    themePanelSlide,
     width,
+    panelWidth,
   ]);
 
   React.useEffect(() => {
@@ -128,7 +127,7 @@ export default function Portal({ initialRoute = 'dashboard', onNavigate: externa
   );
 
   const ActiveComponent = React.useMemo(() => resolveComponent(activeTab), [activeTab]);
-  const anyOpen = isThemePanelOpen || isNotifOpen || isUserDropOpen;
+  const anyOpen = React.useMemo(() => isThemePanelOpen || isNotifOpen || isUserDropOpen, [isThemePanelOpen, isNotifOpen, isUserDropOpen]);
 
   const closeOverlays = React.useCallback(() => {
     setOverlay('isThemePanelOpen', false);
@@ -137,68 +136,72 @@ export default function Portal({ initialRoute = 'dashboard', onNavigate: externa
   }, [setOverlay]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <PortalLayout activeItem={activeTab} onNavigate={handleNavigate}>
-        <ActiveComponent />
-      </PortalLayout>
+    <ThemeProvider>
+      <View style={[styles.container, { backgroundColor: colors.bg }]}>
+        <PortalLayout activeItem={activeTab} onNavigate={handleNavigate}>
+          <Suspense fallback={<ModuleSkeleton />}> 
+            <ActiveComponent />
+          </Suspense>
+        </PortalLayout>
 
-      <AppSwitcherDropdown
-        visible={isAppSwitcherOpen}
-        onClose={() => setOverlay('isAppSwitcherOpen', false)}
-        currentApp="admin"
-        onSwitch={(appId) => console.log('Switch to app:', appId)}
-      />
+        <AppSwitcherDropdown
+          visible={isAppSwitcherOpen}
+          onClose={() => setOverlay('isAppSwitcherOpen', false)}
+          currentApp="admin"
+          onSwitch={(appId) => console.log('Switch to app:', appId)}
+        />
 
-      <UserDropdown visible={isUserDropOpen} onClose={() => setOverlay('isUserDropOpen', false)} />
+        <UserDropdown visible={isUserDropOpen} onClose={() => setOverlay('isUserDropOpen', false)} />
 
-      {anyOpen && (
+        {anyOpen && (
+          <Animated.View
+            style={[
+              styles.overlay,
+              {
+                opacity: overlayOpacity,
+                width,
+                height,
+                backgroundColor: isDark ? 'rgba(0,0,0,0.62)' : 'rgba(7,16,31,0.32)',
+              } as any,
+            ]}
+          >
+            <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={closeOverlays} />
+          </Animated.View>
+        )}
+
         <Animated.View
           style={[
-            styles.overlay,
+            styles.drawer,
             {
-              opacity: overlayOpacity,
-              width,
+              width: panelWidth,
               height,
-              backgroundColor: isDark ? 'rgba(0,0,0,0.62)' : 'rgba(7,16,31,0.32)',
-            } as any,
+              transform: [{ translateX: themePanelSlide }],
+              backgroundColor: colors.bgCard,
+              borderLeftColor: colors.borderBright,
+              ...shadows.xl,
+            },
           ]}
         >
-          <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={closeOverlays} />
+          <ThemePanel />
         </Animated.View>
-      )}
 
-      <Animated.View
-        style={[
-          styles.drawer,
-          {
-            width: panelWidth,
-            height,
-            transform: [{ translateX: themePanelSlide }],
-            backgroundColor: colors.bgCard,
-            borderLeftColor: colors.borderBright,
-            ...shadows.xl,
-          },
-        ]}
-      >
-        <ThemePanel />
-      </Animated.View>
-
-      <Animated.View
-        style={[
-          styles.drawer,
-          {
-            width: panelWidth,
-            height,
-            transform: [{ translateX: notifPanelSlide }],
-            backgroundColor: colors.bgCard,
-            borderLeftColor: colors.borderBright,
-            ...shadows.xl,
-          },
-        ]}
-      >
-        <NotificationPanel />
-      </Animated.View>
-    </View>
+        <Animated.View
+          style={[
+            styles.drawer,
+            {
+              width: panelWidth,
+              height,
+              transform: [{ translateX: notifPanelSlide }],
+              backgroundColor: colors.bgCard,
+              borderLeftColor: colors.borderBright,
+              ...shadows.xl,
+            },
+          ]}
+        >
+          <NotificationPanel />
+        </Animated.View>
+      </View>
+    </ThemeProvider>
   );
 }
 

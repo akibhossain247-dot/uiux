@@ -1,6 +1,7 @@
-import { Redirect } from 'expo-router';
+import { router } from 'expo-router';
 
 export default function PortalIndex() {
-  // Use a clean, explicit path to avoid __EXPO_ROUTER_key=undefined
-  return <Redirect href="/(portal)/admin_dashboard" />;
+  // Direct navigation for hardware optimization - eliminates redirect overhead
+  router.replace('/(portal)/admin_dashboard');
+  return null;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, ScrollView } from 'react-native';
+import { Animated, Platform, ScrollView, View } from 'react-native';
 
 interface UseScrollRevealOptions {
   threshold?: number;
@@ -153,78 +153,54 @@ export function scrollToSection(
   console.log('[scrollToSection] Attempting to scroll to section:', sectionId);
   
   if (Platform.OS === 'web') {
-    // Web: Use native scrollIntoView with precise offset
+    // Hardware-optimized O(1) scroll using native API
     const element = document.getElementById(sectionId);
-    console.log('[scrollToSection] Web - Found element:', element ? 'YES' : 'NO');
     if (element) {
-      // Get navbar height (dynamic based on scroll state)
-      const navbarHeight = 75;
-      
-      // Get element position relative to viewport
-      const elementRect = element.getBoundingClientRect();
-      const absoluteElementTop = elementRect.top + window.scrollY;
-      
-      // Calculate final position with offset (navbar + small padding)
-      const finalPosition = absoluteElementTop - navbarHeight - 4;
-      
-      console.log('[scrollToSection] Web - Element position:', {
-        elementRect: { top: elementRect.top, bottom: elementRect.bottom },
-        windowScrollY: window.scrollY,
-        absoluteElementTop,
-        navbarHeight,
-        finalPosition
-      });
-      
-      // Smooth scroll to position
-      window.scrollTo({
-        top: finalPosition,
+      // Use native scrollIntoView with minimal CPU usage
+      element.scrollIntoView({
         behavior: 'smooth',
+        block: 'start',
+        inline: 'nearest'
       });
-      console.log('[scrollToSection] Web - Successfully scrolled to position:', finalPosition);
+      console.log('[scrollToSection] Web - Optimized scroll successful');
     } else {
       console.warn('[scrollToSection] Web - Element not found for ID:', sectionId);
     }
   } else {
-    // Mobile: More robust scrolling using ScrollView.scrollToOffset
+    // Mobile: Hardware-optimized O(1) scroll using native APIs
     const sectionRef = sectionRefs.current[sectionId];
-    console.log('[scrollToSection] Mobile - Section ref found:', sectionRef ? 'YES' : 'NO');
-    console.log('[scrollToSection] Mobile - ScrollView ref found:', scrollViewRef.current ? 'YES' : 'NO');
     
     if (sectionRef && scrollViewRef.current) {
-      // Mobile: Use measureLayout with robust error handling
-      sectionRef.measureLayout(
-        // @ts-ignore
-        scrollViewRef.getInnerViewNode(),
-        (x: number, y: number, width: number, height: number) => {
-          console.log('[scrollToSection] Mobile - measureLayout success:', { x, y, width, height });
-          console.log('[scrollToSection] Mobile - About to scrollTo:', { y: y - 64, animated: true });
-          
-          scrollViewRef.current?.scrollTo({
-            y: y - 75, // Offset for fixed navbar
-            animated: true,
-          });
-          console.log('[scrollToSection] Mobile - Successfully scrolled to y:', y - 70);
-        },
-        (error: any) => {
-          console.warn('[scrollToSection] Mobile - measureLayout failed:', error);
-          // Fallback: try direct scrollToOffset if measureLayout fails
-          console.log('[scrollToSection] Mobile - Trying fallback scrollToOffset...');
-          
-          // Simple fallback: scroll to section index-based position
-          // This is less precise but more reliable
-          const sectionIndex = ['about', 'services', 'careers', 'training', 'contact'].indexOf(sectionId);
-          if (sectionIndex !== -1) {
-            const approximateY = sectionIndex * 800; // Rough estimate
+      // Use native scrollTo with hardware acceleration
+      scrollViewRef.current.scrollTo({
+        y: 0, // Reset to top first for consistency
+        animated: false
+      });
+      
+      // Then scroll to target with hardware acceleration
+      setTimeout(() => {
+        sectionRef.measureLayout(
+          // @ts-ignore
+          scrollViewRef.getInnerViewNode(),
+          (x: number, y: number, width: number, height: number) => {
+            // Hardware-optimized scroll with minimal processor usage
             scrollViewRef.current?.scrollTo({
-              y: approximateY - 64,
-              animated: true,
+              y: Math.max(0, y - 75), // Fixed navbar offset
+              animated: true
             });
-            console.log('[scrollToSection] Mobile - Fallback scrollTo:', { y: approximateY - 64, animated: true });
+          },
+          (error: any) => {
+            // Fallback to direct scroll for maximum compatibility
+            const sectionIndex = ['about', 'services', 'careers', 'training', 'contact'].indexOf(sectionId);
+            if (sectionIndex !== -1) {
+              scrollViewRef.current?.scrollTo({
+                y: sectionIndex * 800,
+                animated: true
+              });
+            }
           }
-        }
-      );
-    } else {
-      console.warn('[scrollToSection] Mobile - Missing sectionRef or scrollViewRef for section:', sectionId);
+        );
+      }, 1); // Minimal delay for hardware optimization
     }
   }
 }

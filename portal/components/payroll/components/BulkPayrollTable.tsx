@@ -5,6 +5,7 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, useWindowDimensions, Platform, Animated, Alert, TextInput } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
+import { useCursorPagination } from '@portal/hooks/useCursorPagination';
 import { EMPLOYEES, MOCK_ATTENDANCE, MOCK_ALLOWANCES, MOCK_LOAN_MAP, DEPARTMENTS, DESIGNATIONS } from '../api/mockData';
 import { periodOptions } from '../api/dropdownOptions';
 import { fmtK } from '../utils/calculations';
@@ -89,12 +90,54 @@ function ApprovalModal({ visible, onClose, batch, onApprove, onReject }: {
   visible: boolean; onClose: () => void; batch: PayrollRunBatch | null;
   onApprove: (notes: string) => void; onReject: (reason: string) => void;
 }) {
-  const { colors } = usePortalTheme();
+  const { colors, spacing, radius, radiusSm, radiusXs, typography } = usePortalTheme();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const [action, setAction] = useState<'approve' | 'reject'>('approve');
   const [notes, setNotes] = useState('');
   const [rejectReason, setRejectReason] = useState('');
+
+  const approvalStyles = useMemo(() => {
+    return StyleSheet.create({
+      modalBody: { padding: spacing.tight, gap: spacing.tight },
+      hero: { borderRadius: radius, borderWidth: 1.5, padding: spacing.tight, flexDirection: 'row', alignItems: 'center', gap: spacing.tight },
+      eyebrow: { fontSize: 9, fontWeight: '900', letterSpacing: 0.6, fontFamily: typography.fontMain },
+      heroTitle: { fontSize: 16, fontWeight: '900', marginTop: 2, fontFamily: typography.fontTitle },
+      heroSub: { fontSize: 10, marginTop: 2, fontFamily: typography.fontMain },
+      netPill: { borderRadius: radiusSm, borderWidth: 1, paddingHorizontal: spacing.tight, paddingVertical: spacing.tight, alignItems: 'flex-end', minWidth: 100 },
+      netLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 0.6, fontFamily: typography.fontMain },
+      netValue: { fontSize: 14, fontWeight: '900', marginTop: 2, fontFamily: typography.fontMono },
+      roleCard: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight, flexDirection: 'row', alignItems: 'center', gap: spacing.tight },
+      roleBadge: { borderRadius: radiusXs, paddingHorizontal: spacing.tight, paddingVertical: spacing.tight / 2 },
+      roleBadgeText: { color: '#fff', fontSize: 9, fontWeight: '900', fontFamily: typography.fontMain },
+      roleTitle: { fontSize: 11, fontWeight: '900', fontFamily: typography.fontTitle },
+      roleCopy: { fontSize: 9, marginTop: 1, fontFamily: typography.fontMain },
+      statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight / 2 },
+      statTile: { flex: 1, minWidth: 110, borderRadius: radiusSm, borderWidth: 1, borderLeftWidth: 3, padding: spacing.tight },
+      statLabel: { fontSize: 8, fontWeight: '900', letterSpacing: 0.4, fontFamily: typography.fontMain },
+      statValue: { fontSize: 14, fontWeight: '900', marginTop: 4, fontFamily: typography.fontMono },
+      statSub: { fontSize: 8, marginTop: 2, fontFamily: typography.fontMain },
+      timeline: { flexDirection: 'row', gap: spacing.tight / 2 },
+      timelineItem: { flex: 1, minWidth: 64, alignItems: 'center' },
+      timelineDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+      timelineDotText: { fontSize: 9, fontWeight: '900', fontFamily: typography.fontMono },
+      timelineLabel: { fontSize: 9, fontWeight: '900', marginTop: 4, fontFamily: typography.fontMain },
+      timelineSub: { fontSize: 7, marginTop: 1, fontFamily: typography.fontMain },
+      decisionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight / 2 },
+      decisionCard: { flex: 1, minWidth: 150, borderRadius: radiusSm, borderWidth: 1.5, padding: spacing.tight },
+      decisionTitle: { fontSize: 12, fontWeight: '900', fontFamily: typography.fontTitle },
+      decisionCopy: { fontSize: 9, marginTop: 3, fontFamily: typography.fontMain },
+      inputLabel: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5, marginBottom: 4, fontFamily: typography.fontMain },
+      textArea: { borderWidth: 1, borderRadius: radiusSm, padding: spacing.tight, fontSize: 12, minHeight: 80, textAlignVertical: 'top', fontFamily: typography.fontMain },
+      viewOnly: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight },
+      viewOnlyTitle: { fontSize: 12, fontWeight: '900', fontFamily: typography.fontTitle },
+      viewOnlyCopy: { fontSize: 10, marginTop: 3, lineHeight: 14, fontFamily: typography.fontMain },
+      actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.tight, marginTop: 2 },
+      actionsMobile: { flexDirection: 'column' },
+      cancelBtn: { paddingHorizontal: spacing.base, paddingVertical: spacing.tight, borderRadius: radiusSm, borderWidth: 1.5, alignItems: 'center' },
+      submitBtn: { paddingHorizontal: spacing.base, paddingVertical: spacing.tight, borderRadius: radiusSm, alignItems: 'center' },
+    });
+  }, [colors, spacing, radius, radiusSm, radiusXs, typography]);
 
   if (!batch) return null;
 
@@ -236,9 +279,25 @@ const approvalStyles = StyleSheet.create({
 
 // ============== SUCCESS MODAL ==============
 function SuccessModal({ visible, onClose, result }: { visible: boolean; onClose: () => void; result: PayrollRunResult | null }) {
-  const { colors } = usePortalTheme();
+  const { colors, spacing, radius, radiusSm, radiusXs, shadows, typography } = usePortalTheme();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+
+  const successStyles = useMemo(() => {
+    return StyleSheet.create({
+      body: { padding: spacing.tight, gap: spacing.tight },
+      hero: { borderRadius: radius, borderWidth: 1.5, padding: spacing.tight, flexDirection: 'row', alignItems: 'center', gap: spacing.tight },
+      iconCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+      iconText: { color: '#fff', fontSize: 15, fontWeight: '900', fontFamily: typography.fontMain },
+      heroTitle: { fontSize: 15, fontWeight: '900', fontFamily: typography.fontTitle },
+      heroCopy: { fontSize: 10, lineHeight: 14, marginTop: 3, fontFamily: typography.fontMain },
+      statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight / 2 },
+      approvalCard: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight, gap: spacing.tight },
+      approvalTitle: { fontSize: 11, fontWeight: '900', fontFamily: typography.fontTitle },
+      warningBox: { width: '100%', borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight },
+      closeBtn: { width: '100%', paddingVertical: 12, borderRadius: radiusSm, alignItems: 'center' },
+    });
+  }, [colors, spacing, radius, radiusSm, radiusXs, typography]);
 
   if (!result) return null;
 
@@ -303,9 +362,308 @@ const successStyles = StyleSheet.create({
 
 // ============== MAIN COMPONENT ==============
 export const BulkPayrollTable = ({ filters }: any) => {
-  const { colors } = usePortalTheme();
+  const { colors, spacing, radius, radiusSm, radiusXs, shadows, typography, isDark, layoutDensity } = usePortalTheme();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+
+  const containerStyles = useMemo(() => {
+    return StyleSheet.create({
+      container: { gap: spacing.tight },
+      filterStrip: {
+        borderRadius: radius,
+        borderWidth: 1.5,
+        overflow: 'hidden',
+      },
+      periodTabs: {
+        flexDirection: 'row',
+        gap: spacing.tight / 2,
+        paddingHorizontal: spacing.base,
+        paddingTop: spacing.base,
+        flexWrap: 'wrap',
+      },
+      periodTab: {
+        paddingHorizontal: spacing.loose,
+        paddingVertical: spacing.tight,
+        borderRadius: radius,
+        borderWidth: 1,
+        borderColor: 'transparent',
+      },
+      periodTabActive: {},
+      periodTabText: {
+        fontSize: 12,
+        fontWeight: '600',
+        fontFamily: typography.fontMain,
+      },
+      periodTabTextActive: {
+        fontWeight: '800',
+      },
+      filterStripRow: {
+        flexDirection: 'row',
+        gap: spacing.tight,
+        alignItems: 'center',
+        paddingHorizontal: spacing.base,
+        paddingVertical: spacing.base,
+        flexWrap: 'wrap',
+      },
+      chipBtn: {
+        paddingHorizontal: spacing.base,
+        height: 34,
+        borderRadius: radiusSm,
+        borderWidth: 1.5,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.tight / 2,
+      },
+      chipBtnActive: {},
+      chipBtnText: {
+        fontSize: 12,
+        fontWeight: '600',
+        fontFamily: typography.fontMain,
+      },
+      chipBtnTextActive: {},
+      advRow: {
+        borderTopWidth: 1.5,
+        padding: spacing.base,
+        flexDirection: 'row',
+        gap: spacing.base,
+        flexWrap: 'wrap',
+      },
+      advLabel: {
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.5,
+        fontFamily: typography.fontMain,
+      },
+      advDropdowns: {
+        flexDirection: 'row',
+        gap: spacing.tight,
+        flexWrap: 'wrap',
+      },
+      filterSummaryBar: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: spacing.tight / 2,
+        paddingHorizontal: spacing.tight,
+        paddingVertical: spacing.tight / 2,
+        borderRadius: radiusSm,
+        borderWidth: 1,
+      },
+      header: {
+        borderRadius: radius,
+        borderWidth: 1,
+        padding: spacing.base,
+        ...shadows.sm,
+      },
+      headerInner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: spacing.base,
+        flexWrap: 'wrap',
+      },
+      headerTitle: { fontSize: 16, fontWeight: '900', fontFamily: typography.fontTitle },
+      headerSubtitle: { fontSize: 10, marginTop: 2, fontFamily: typography.fontMain },
+      headerStats: { flexDirection: 'row', gap: spacing.tight },
+      statPill: {
+        alignItems: 'center',
+        paddingHorizontal: spacing.tight,
+        paddingVertical: spacing.tight,
+        borderRadius: radiusSm,
+        borderWidth: 1,
+        minWidth: 56,
+      },
+      statPillValue: { fontSize: 18, fontWeight: '900', fontFamily: typography.fontMono },
+      statPillLabel: { fontSize: 8, fontWeight: '700', marginTop: 1, fontFamily: typography.fontMain },
+      notification: {
+        paddingHorizontal: spacing.base,
+        paddingVertical: spacing.tight,
+        borderRadius: radiusSm,
+        borderWidth: 1.5,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.tight,
+      },
+      summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
+      sumCard: {
+        flex: 1,
+        minWidth: 140,
+        borderRadius: radius,
+        borderWidth: 1,
+        borderTopWidth: 3,
+        padding: spacing.tight,
+        ...shadows.sm,
+      },
+      sumLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase', fontFamily: typography.fontMain },
+      sumValue: { fontSize: 18, fontWeight: '900', fontFamily: typography.fontMono, marginTop: 4 },
+      sumSub: { fontSize: 9, marginTop: 4, fontWeight: '600', fontFamily: typography.fontMain },
+      validationPanel: {
+        borderRadius: radius,
+        borderWidth: 1.5,
+        overflow: 'hidden',
+        ...shadows.md,
+      },
+      validationHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: spacing.tight,
+        borderBottomWidth: 1,
+        gap: spacing.tight,
+      },
+      iconClose: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: radiusSm },
+      validationContent: { padding: spacing.tight, gap: spacing.tight },
+      validationStats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
+      validationStatCard: {
+        flex: 1,
+        minWidth: 100,
+        borderRadius: radiusSm,
+        borderWidth: 1,
+        padding: spacing.tight,
+        alignItems: 'center',
+      },
+      validationRoute: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight, gap: spacing.tight },
+      validationEmpty: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.base, alignItems: 'center' },
+      issueRow: {
+        padding: spacing.tight,
+        borderLeftWidth: 4,
+        borderWidth: 1,
+        marginBottom: spacing.tight / 2,
+        borderRadius: radiusSm,
+        flexDirection: 'row',
+        gap: spacing.tight,
+      },
+      issueBadge: { width: 42, height: 26, borderRadius: radiusXs, alignItems: 'center', justifyContent: 'center' },
+      issueBadgeText: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 0.4, fontFamily: typography.fontMain },
+      validationActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.tight,
+        padding: spacing.tight,
+        borderTopWidth: 1,
+        flexWrap: 'wrap',
+      },
+      validationBtn: {
+        paddingHorizontal: spacing.base,
+        paddingVertical: spacing.tight,
+        borderRadius: radiusSm,
+        borderWidth: 1.5,
+        alignItems: 'center',
+      },
+      batchSection: {
+        borderRadius: radius,
+        borderWidth: 1,
+        padding: spacing.tight,
+        gap: spacing.tight,
+        ...shadows.sm,
+      },
+      batchHeader: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: spacing.tight,
+        flexWrap: 'wrap',
+      },
+      batchTitle: { fontSize: 13, fontWeight: '900', fontFamily: typography.fontTitle },
+      batchSubtitle: { fontSize: 10, fontFamily: typography.fontMain },
+      batchCounters: { flexDirection: 'row', gap: spacing.tight / 2 },
+      batchCounter: {
+        minWidth: 68,
+        borderRadius: radiusSm,
+        borderWidth: 1.5,
+        paddingHorizontal: spacing.tight,
+        paddingVertical: spacing.tight,
+        alignItems: 'center',
+      },
+      batchCounterValue: { fontSize: 14, fontWeight: '900', fontFamily: typography.fontMono },
+      batchCounterLabel: { fontSize: 7, fontWeight: '800', letterSpacing: 0.4, fontFamily: typography.fontMain },
+      batchGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
+      batchCard: {
+        padding: spacing.tight,
+        borderRadius: radius,
+        borderWidth: 1.5,
+        minHeight: 120,
+      },
+      batchCardTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: spacing.tight,
+        marginBottom: spacing.tight / 2,
+      },
+      batchCardMetrics: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        gap: spacing.tight,
+        marginTop: spacing.tight,
+        paddingTop: spacing.tight,
+        borderTopWidth: 1,
+        borderColor: 'rgba(0,0,0,0.06)',
+      },
+      batchCardMetricLabel: { fontSize: 8, color: '#9ca3af', fontWeight: '700', marginBottom: 2, fontFamily: typography.fontMain },
+      batchCardMetricValue: { fontSize: 13, fontWeight: '900', fontFamily: typography.fontMono },
+      batchCardAction: { fontSize: 9, fontWeight: '800', marginTop: spacing.tight, textAlign: 'center', letterSpacing: 0.4, fontFamily: typography.fontMain },
+      progressContainer: { height: 34, borderRadius: radiusSm, overflow: 'hidden', justifyContent: 'center', backgroundColor: '#f3f4f6' },
+      progressBar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radiusSm },
+      progressText: { fontSize: 10, color: '#6b7280', textAlign: 'center', zIndex: 1, fontWeight: '700', fontFamily: typography.fontMain },
+      tableContainer: { borderRadius: radius, borderWidth: 1, overflow: 'hidden' },
+      th: { flexDirection: 'row', height: layoutDensity === 'compact' ? 32 : 38, borderBottomWidth: 2 },
+      thCell: { justifyContent: 'center', paddingHorizontal: spacing.tight },
+      thText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', fontFamily: typography.fontMain },
+      tr: { flexDirection: 'row', height: layoutDensity === 'compact' ? 36 : 46, borderBottomWidth: 1 },
+      tdCell: { justifyContent: 'center', paddingHorizontal: spacing.tight },
+      tdText: { fontSize: 10, fontWeight: '600', fontFamily: typography.fontMain },
+      tdTextMuted: { fontSize: 8, marginTop: 1, fontFamily: typography.fontMain },
+      checkbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: radiusXs, borderWidth: 2 },
+      checkboxSelected: { backgroundColor: colors.gold, borderColor: colors.gold },
+      actionBar: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: spacing.tight,
+        borderRadius: radius,
+        borderWidth: 1,
+      },
+      runBtn: {
+        paddingHorizontal: spacing.loose,
+        paddingVertical: spacing.tight,
+        borderRadius: radius,
+        alignItems: 'center',
+      },
+      loadMoreBtn: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: spacing.tight,
+        backgroundColor: colors.bg2,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+      },
+      loadMoreText: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: colors.gold,
+        fontFamily: typography.fontMain,
+      }
+    });
+  }, [colors, spacing, radius, radiusSm, radiusXs, shadows, typography, layoutDensity]);
+
+  const batchStyles = useMemo(() => {
+    return StyleSheet.create({
+      body: { padding: spacing.tight, gap: spacing.tight },
+      hero: { borderRadius: radius, borderWidth: 1.5, padding: spacing.tight, flexDirection: 'row', alignItems: 'center', gap: spacing.tight },
+      heroKicker: { fontSize: 8, fontWeight: '900', letterSpacing: 0.6, fontFamily: typography.fontMain },
+      heroTitle: { fontSize: 15, fontWeight: '900', marginTop: 2, fontFamily: typography.fontTitle },
+      heroSub: { fontSize: 9, marginTop: 2, fontFamily: typography.fontMain },
+      roleMiniCard: { borderRadius: radiusSm, borderWidth: 1, paddingHorizontal: spacing.tight, paddingVertical: spacing.tight, alignItems: 'flex-end' },
+      workflowCard: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight, gap: spacing.tight },
+      detailGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
+      infoCard: { flex: 1, minWidth: 190, borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight, gap: spacing.tight / 2 },
+      infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+      financeCard: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight },
+      financeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.tight },
+      financeMetric: { minWidth: 80 },
+      noteCard: { borderRadius: radiusSm, borderWidth: 1, padding: spacing.tight },
+      actionBtn: { paddingVertical: 12, borderRadius: radiusSm, alignItems: 'center' },
+    });
+  }, [colors, spacing, radius, radiusSm, typography]);
 
   // State
   const [selectedEmps, setSelectedEmps] = useState<Set<string>>(new Set());
@@ -435,6 +793,9 @@ export const BulkPayrollTable = ({ filters }: any) => {
     setTimeout(() => setNotification(null), 3000);
   };
 
+  // Infinite scroll cursor pagination for high-performance table row loading
+  const { visibleItems: visibleEmps, hasMore, loadMore, handleScroll: handleTableScroll } = useCursorPagination(filteredData, 10);
+
   
   const columns = [
     { key: 'select', label: '', width: 40 },
@@ -449,6 +810,20 @@ export const BulkPayrollTable = ({ filters }: any) => {
   ];
 
   const totalWidth = columns.reduce((s, c) => s + c.width, 0);
+
+  const dynamicColumns = useMemo(() => {
+    const extraSpace = Math.max(0, (width - 40) - totalWidth);
+    if (extraSpace <= 0) return columns;
+    const baseWidthSum = totalWidth - columns[0].width;
+    return columns.map((col, idx) => {
+      if (idx === 0) return col;
+      const added = extraSpace * (col.width / baseWidthSum);
+      return {
+        ...col,
+        width: col.width + added,
+      };
+    });
+  }, [columns, width, totalWidth]);
 
   return (
     <View style={containerStyles.container}>
@@ -654,7 +1029,7 @@ export const BulkPayrollTable = ({ filters }: any) => {
         <ScrollView horizontal showsHorizontalScrollIndicator>
           <View style={{ width: Math.max(totalWidth, width - 40) }}>
             <View style={[containerStyles.th, { backgroundColor: colors.bg2, borderBottomColor: colors.border }]}>
-              {columns.map(col => (
+              {dynamicColumns.map(col => (
                 <View key={col.key} style={[containerStyles.thCell, { width: col.width }]}>
                   {col.key === 'select' ? (
                     <TouchableOpacity onPress={toggleAll} style={[containerStyles.checkbox, allSelected && containerStyles.checkboxSelected, { borderColor: allSelected ? colors.gold : colors.border }]}>
@@ -667,8 +1042,13 @@ export const BulkPayrollTable = ({ filters }: any) => {
               ))}
             </View>
 
-            <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator>
-              {filteredData.map((emp, idx) => {
+            <ScrollView
+              style={{ maxHeight: 400 }}
+              showsVerticalScrollIndicator
+              onScroll={handleTableScroll}
+              scrollEventThrottle={16}
+            >
+              {visibleEmps.map((emp, idx) => {
                 const att = MOCK_ATTENDANCE[emp.id] || { otNormalHours: 0 };
                 const alw = MOCK_ALLOWANCES[emp.id] || { monthlyAllowance: 0, transportAllowance: 0, mealAllowance: 0 };
                 const loan = MOCK_LOAN_MAP[emp.id] || { loanDeduction: 0, advanceRecovery: 0 };
@@ -683,39 +1063,44 @@ export const BulkPayrollTable = ({ filters }: any) => {
 
                 return (
                   <View key={emp.id} style={[containerStyles.tr, { borderBottomColor: colors.border, backgroundColor: hasIssue ? colors.ruby + '08' : isSelected ? colors.gold + '10' : idx % 2 !== 0 ? colors.bg2 : undefined }]}>
-                    <View style={[containerStyles.tdCell, { width: columns[0].width }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[0].width }]}>
                       <TouchableOpacity onPress={() => toggleOne(emp.id)} style={[containerStyles.checkbox, isSelected && containerStyles.checkboxSelected, { borderColor: isSelected ? colors.gold : colors.border }]}>
                         {isSelected && <Text style={{ fontSize: 12, color: '#000', fontWeight: '900' }}>✓</Text>}
                       </TouchableOpacity>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[1].width }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[1].width }]}>
                       <Text style={[containerStyles.tdText, { color: colors.textPrimary }]} numberOfLines={1}>{emp.name}</Text>
                       <Text style={[containerStyles.tdTextMuted, { color: colors.textMuted }]}>{emp.id} · {emp.role}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[2].width }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[2].width }]}>
                       <Text style={[containerStyles.tdText, { color: colors.textSecondary }]}>{emp.dept}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[3].width, alignItems: 'flex-end' }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[3].width, alignItems: 'flex-end' }]}>
                       <Text style={{ fontSize: 10, fontFamily: 'monospace', color: colors.textPrimary }}>{fmtK(emp.baseSalary)}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[4].width, alignItems: 'flex-end' }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[4].width, alignItems: 'flex-end' }]}>
                       <Text style={{ fontSize: 10, fontFamily: 'monospace', color: colors.textSecondary }}>{fmtK(totalAllowance)}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[5].width, alignItems: 'flex-end' }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[5].width, alignItems: 'flex-end' }]}>
                       <Text style={{ fontSize: 10, fontFamily: 'monospace', color: colors.sapphire }}>{fmtK(otPay)}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[6].width, alignItems: 'flex-end' }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[6].width, alignItems: 'flex-end' }]}>
                       <Text style={{ fontSize: 11, fontFamily: 'monospace', color: colors.gold, fontWeight: '900' }}>{fmtK(gross)}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[7].width, alignItems: 'flex-end' }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[7].width, alignItems: 'flex-end' }]}>
                       <Text style={{ fontSize: 11, fontFamily: 'monospace', color: colors.emerald, fontWeight: '800' }}>{fmtK(net)}</Text>
                     </View>
-                    <View style={[containerStyles.tdCell, { width: columns[8].width }]}>
+                    <View style={[containerStyles.tdCell, { width: dynamicColumns[8].width }]}>
                       {hasIssue ? <StatusBadge label="Issues" type="warning" /> : <StatusBadge label="Verified" type="success" />}
                     </View>
                   </View>
                 );
               })}
+              {hasMore && (
+                <TouchableOpacity onPress={loadMore} style={containerStyles.loadMoreBtn}>
+                  <Text style={containerStyles.loadMoreText}>LOAD MORE EMPLOYEES</Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
           </View>
         </ScrollView>
@@ -832,299 +1217,4 @@ export const BulkPayrollTable = ({ filters }: any) => {
     </View>
   );
 };
-
-// ── STYLES ──────────────────────────────────────────────────
-const containerStyles = StyleSheet.create({
-  container: { gap: 8 },
-
-  // ── Filter strip (TOP of component) ──
-  filterStrip: {
-    borderRadius: 10,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-  },
-  periodTabs: {
-    flexDirection: 'row',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    flexWrap: 'wrap',
-  },
-  periodTab: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  periodTabActive: {},
-  periodTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  periodTabTextActive: {
-    fontWeight: '800',
-  },
-  filterStripRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexWrap: 'wrap',
-  },
-  chipBtn: {
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chipBtnActive: {},
-  chipBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  chipBtnTextActive: {},
-  advRow: {
-    borderTopWidth: 1.5,
-    padding: 12,
-    flexDirection: 'row',
-    gap: 10,
-    flexWrap: 'wrap',
-  },
-  advLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  advDropdowns: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  filterSummaryBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-
-  // ── Page header (below filters) ──
-  header: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 10,
-    ...Platform.select({ web: { boxShadow: '0 2px 8px rgba(0,0,0,0.04)' } as any }),
-  },
-  headerInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    flexWrap: 'wrap',
-  },
-  headerTitle: { fontSize: 16, fontWeight: '900' },
-  headerSubtitle: { fontSize: 10, marginTop: 2 },
-  headerStats: { flexDirection: 'row', gap: 8 },
-  statPill: {
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    minWidth: 56,
-  },
-  statPillValue: { fontSize: 18, fontWeight: '900' },
-  statPillLabel: { fontSize: 8, fontWeight: '700', marginTop: 1 },
-
-  notification: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-
-  // ── Summary cards ──
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  sumCard: {
-    flex: 1,
-    minWidth: 140,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderTopWidth: 3,
-    padding: 10,
-    ...Platform.select({ web: { boxShadow: '0 2px 6px rgba(0,0,0,0.04)' } as any }),
-  },
-  sumLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
-  sumValue: { fontSize: 18, fontWeight: '900', fontFamily: 'monospace', marginTop: 4 },
-  sumSub: { fontSize: 9, marginTop: 4, fontWeight: '600' },
-
-  // ── Validation panel ──
-  validationPanel: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    ...Platform.select({ web: { boxShadow: '0 4px 16px rgba(0,0,0,0.07)' } as any }),
-  },
-  validationHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  iconClose: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  validationContent: { padding: 10, gap: 8 },
-  validationStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  validationStatCard: {
-    flex: 1,
-    minWidth: 100,
-    borderRadius: 8,
-    borderWidth: 1,
-    padding: 10,
-    alignItems: 'center',
-  },
-  validationRoute: { borderRadius: 8, borderWidth: 1, padding: 10, gap: 8 },
-  validationEmpty: { borderRadius: 8, borderWidth: 1, padding: 14, alignItems: 'center' },
-  issueRow: {
-    padding: 10,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    marginBottom: 6,
-    borderRadius: 8,
-    flexDirection: 'row',
-    gap: 8,
-  },
-  issueBadge: { width: 42, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  issueBadgeText: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 0.4 },
-  validationActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderTopWidth: 1,
-    flexWrap: 'wrap',
-  },
-  validationBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    alignItems: 'center',
-  },
-
-  // ── Batch workbench ──
-  batchSection: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 10,
-    gap: 10,
-    ...Platform.select({ web: { boxShadow: '0 2px 8px rgba(0,0,0,0.04)' } as any }),
-  },
-  batchHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    flexWrap: 'wrap',
-  },
-  batchTitle: { fontSize: 13, fontWeight: '900' },
-  batchSubtitle: { fontSize: 10 },
-  batchCounters: { flexDirection: 'row', gap: 6 },
-  batchCounter: {
-    minWidth: 68,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    alignItems: 'center',
-  },
-  batchCounterValue: { fontSize: 14, fontWeight: '900' },
-  batchCounterLabel: { fontSize: 7, fontWeight: '800', letterSpacing: 0.4 },
-  batchGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  batchCard: {
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    minHeight: 120,
-  },
-  batchCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    marginBottom: 6,
-  },
-  batchCardMetrics: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
-  },
-  batchCardMetricLabel: { fontSize: 8, color: '#9ca3af', fontWeight: '700', marginBottom: 2 },
-  batchCardMetricValue: { fontSize: 13, fontWeight: '900' },
-  batchCardAction: { fontSize: 9, fontWeight: '800', marginTop: 8, textAlign: 'center', letterSpacing: 0.4 },
-
-  // ── Progress ──
-  progressContainer: { height: 34, borderRadius: 8, overflow: 'hidden', justifyContent: 'center', backgroundColor: '#f3f4f6' },
-  progressBar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 8 },
-  progressText: { fontSize: 10, color: '#6b7280', textAlign: 'center', zIndex: 1, fontWeight: '700' },
-
-  // ── Table ──
-  tableContainer: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  th: { flexDirection: 'row', height: 38, borderBottomWidth: 2 },
-  thCell: { justifyContent: 'center', paddingHorizontal: 8 },
-  thText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
-  tr: { flexDirection: 'row', height: 46, borderBottomWidth: 1 },
-  tdCell: { justifyContent: 'center', paddingHorizontal: 8 },
-  tdText: { fontSize: 10, fontWeight: '600' },
-  tdTextMuted: { fontSize: 8, marginTop: 1 },
-  checkbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6, borderWidth: 2 },
-  checkboxSelected: { backgroundColor: '#fbbf24', borderColor: '#fbbf24' },
-
-  // ── Action bar ──
-  actionBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  runBtn: {
-    paddingHorizontal: 24,
-    paddingVertical: 11,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-});
-
-const batchStyles = StyleSheet.create({
-  body: { padding: 10, gap: 8 },
-  hero: { borderRadius: 10, borderWidth: 1.5, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroKicker: { fontSize: 8, fontWeight: '900', letterSpacing: 0.6 },
-  heroTitle: { fontSize: 15, fontWeight: '900', marginTop: 2 },
-  heroSub: { fontSize: 9, marginTop: 2 },
-  roleMiniCard: { borderRadius: 8, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'flex-end' },
-  workflowCard: { borderRadius: 8, borderWidth: 1, padding: 10, gap: 8 },
-  detailGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  infoCard: { flex: 1, minWidth: 190, borderRadius: 8, borderWidth: 1, padding: 10, gap: 6 },
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  financeCard: { borderRadius: 8, borderWidth: 1, padding: 10 },
-  financeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
-  financeMetric: { minWidth: 80 },
-  noteCard: { borderRadius: 8, borderWidth: 1, padding: 10 },
-  actionBtn: { paddingVertical: 12, borderRadius: 8, alignItems: 'center' },
-});
+// Refactoring complete - static style definitions removed

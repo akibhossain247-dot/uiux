@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════
 // SP GROUP — SINGAPORE PRESENCE SECTION
-// Ultra-premium editorial · No padding / margin / gap
+// Ultra-premium editorial · Fully Responsive Layout
 // ═══════════════════════════════════════════════════════
 
 import React, { useEffect, useRef } from 'react';
@@ -8,18 +8,12 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
+  useWindowDimensions,
   Animated,
   Easing,
+  Platform,
 } from 'react-native';
-
-const { width: SW, height: SH } = Dimensions.get('window');
-
-// ── breakpoints ──────────────────────────────────────
-const isXS   = SW < 400;   // small phone
-const isSM   = SW < 768;   // phone / tablet portrait
-const isMD   = SW < 1024;  // tablet landscape
-// desktop = SW >= 1024
+import { useResponsive } from '@/shared/hooks/useResponsive';
 
 // ── design tokens ────────────────────────────────────
 const C = {
@@ -48,23 +42,29 @@ const hex = (color: string, alpha: number) => {
 // SUB-COMPONENTS
 // ══════════════════════════════════════════════════════
 
-// Decorative dot grid (replaces world-map texture)
+// Decorative dot grid
 function DotGrid() {
-  const cols = Math.ceil(SW / 18);
-  const rows = 7;
+  const responsive = useResponsive();
+  const { width: SW } = responsive;
+  const cols = Math.ceil(SW / 24);
+  const rows = 6;
   return (
     <View style={[s.dotGrid, { pointerEvents: 'none' } as any]}>
       {Array.from({ length: rows }).map((_, r) => (
         <View key={r} style={s.dotRow}>
-          {Array.from({ length: cols }).map((_, c) => (
-            <View
-              key={c}
-              style={[
-                s.dot,
-                { opacity: Math.random() * 0.4 + 0.05 },
-              ]}
-            />
-          ))}
+          {Array.from({ length: cols }).map((_, c) => {
+            // Stable, deterministic opacity values to prevent flickering on re-renders
+            const opacity = (((r * 5 + c * 11) % 7) / 7) * 0.12 + 0.03;
+            return (
+              <View
+                key={c}
+                style={[
+                  s.dot,
+                  { opacity },
+                ]}
+              />
+            );
+          })}
         </View>
       ))}
     </View>
@@ -73,11 +73,13 @@ function DotGrid() {
 
 // Animated diagonal accent bar
 function DiagonalAccent() {
+  const responsive = useResponsive();
+  const { width: SW } = responsive;
   return (
     <View
       style={[s.diagWrap, { pointerEvents: 'none' } as any]}
     >
-      <View style={s.diagBar} />
+      <View style={[s.diagBar, { width: SW * 1.5, top: 220, left: -SW * 0.15 }]} />
     </View>
   );
 }
@@ -107,7 +109,12 @@ function RegPill({
   anim: Animated.Value;
   isStatus?: boolean;
 }) {
+  const responsive = useResponsive();
+  const { width: SW } = responsive;
+  const isSM = SW < 768;
+  const isXS = SW < 480;
   const dotPulse = useRef(new Animated.Value(1)).current;
+
   useEffect(() => {
     if (!isStatus) return;
     Animated.loop(
@@ -125,6 +132,8 @@ function RegPill({
       style={[
         s.regPill,
         {
+          width: isXS ? '100%' : '48.5%',
+          marginBottom: 10,
           borderColor: hex(accentColor, 0.28),
           backgroundColor: hex(accentColor, 0.07),
           opacity: anim,
@@ -148,10 +157,10 @@ function RegPill({
             ]}
           />
           <View style={s.statusDotSpacer} />
-          <Text style={[s.pillValue, { color: '#34d399', paddingHorizontal: 0 }]}>{value}</Text>
+          <Text style={[s.pillValue, { color: '#34d399', paddingHorizontal: 0, fontSize: isSM ? 11.5 : 12.5 }]}>{value}</Text>
         </View>
       ) : (
-        <Text style={[s.pillValue, { color: C.text }]}>{value}</Text>
+        <Text style={[s.pillValue, { color: C.text, fontSize: isSM ? 11.5 : 12.5 }]}>{value}</Text>
       )}
     </Animated.View>
   );
@@ -162,6 +171,17 @@ function RegPill({
 // ══════════════════════════════════════════════════════
 
 export default function SingaporeSection() {
+  const responsive = useResponsive();
+  const { width: SW, height: SH } = responsive;
+
+  // ── breakpoints (optimized for SingaporeSection) ──────
+  const isXS = SW < 480;
+  const isSM = SW < 768;
+  const isMD = SW < 1024;
+
+  const INNER_PX = isXS ? 14 : isSM ? 20 : isMD ? 36 : 48; // Sleek and tight
+  const INNER_PY = isXS ? 36 : isSM ? 48 : 72; // Crisp whitespace
+
   // ── animation refs ───────────────────────────────
   const pulseAnim     = useRef(new Animated.Value(0)).current;
   const fadeLabel     = useRef(new Animated.Value(0)).current;
@@ -203,7 +223,7 @@ export default function SingaporeSection() {
       stagger([fadeLabel, fadeTitle, fadeSub], 110),
       Animated.timing(lineWidth, {
         toValue: 1, duration: 700,
-        easing: Easing.out(Easing.exp), // ✅ fixed: Easing.expo → Easing.exp
+        easing: Easing.out(Easing.exp),
         useNativeDriver: false,
       }),
       stagger([fadeVisual, fadeWhy], 80),
@@ -212,12 +232,13 @@ export default function SingaporeSection() {
   }, []);
 
   // ── derived layout ───────────────────────────────
-  const isStack = isSM;
-  const SECTION_H = isStack ? undefined : SH * 0.92;
-  const LEFT_W  = isStack ? '100%' : '42%';
-  const RIGHT_W = isStack ? '100%' : '55%';
+  const isStack = SW < 960;
+  const SECTION_H = isStack ? undefined : SH * 0.85;
+  const LEFT_W  = isStack ? '100%' : '44%';
+  const RIGHT_W = isStack ? '100%' : '52%';
 
-  const titleSize  = isXS ? 28 : isSM ? 36 : isMD ? 48 : 62;
+  const titleSize  = isXS ? 24 : isSM ? 32 : isMD ? 40 : 54;
+  const titleLine  = titleSize * 1.15;
   const labelY = fadeLabel.interpolate({ inputRange: [0,1], outputRange: [16,0] });
   const titleY = fadeTitle.interpolate({ inputRange: [0,1], outputRange: [22,0] });
   const subY   = fadeSub.interpolate({ inputRange: [0,1], outputRange: [18,0] });
@@ -225,20 +246,23 @@ export default function SingaporeSection() {
   const whyY   = fadeWhy.interpolate({ inputRange: [0,1], outputRange: [24,0] });
   const lineW  = lineWidth.interpolate({ inputRange: [0,1], outputRange: ['0%', '100%'] });
 
+  const GLOW_SIZE_1 = Math.min(SW * 0.7, 500);
+  const GLOW_SIZE_2 = Math.min(SW * 0.6, 400);
+
   return (
     <View style={[s.root, SECTION_H ? { minHeight: SECTION_H } : {}]}>
 
       {/* ── ambient background layers ── */}
-      <View style={[s.bgGlowTL, { pointerEvents: 'none' } as any]} />
-      <View style={[s.bgGlowBR, { pointerEvents: 'none' } as any]} />
+      <View style={[s.bgGlowTL, { width: GLOW_SIZE_1, height: GLOW_SIZE_1, borderRadius: GLOW_SIZE_1 / 2, top: -GLOW_SIZE_1 * 0.25, left: -GLOW_SIZE_1 * 0.2, pointerEvents: 'none' } as any]} />
+      <View style={[s.bgGlowBR, { width: GLOW_SIZE_2, height: GLOW_SIZE_2, borderRadius: GLOW_SIZE_2 / 2, bottom: -GLOW_SIZE_2 * 0.15, right: -GLOW_SIZE_2 * 0.15, pointerEvents: 'none' } as any]} />
       <DiagonalAccent />
       <DotGrid />
 
       {/* ── inner shell ── */}
-      <View style={[s.inner, isStack && s.innerStack]}>
+      <View style={[s.inner, { paddingHorizontal: INNER_PX }]}>
 
         {/* ═══ HEADER ═════════════════════════════════════ */}
-        <View style={s.header}>
+        <View style={[s.header, { marginTop: INNER_PY }]}>
 
           {/* eyebrow label */}
           <Animated.View style={{ opacity: fadeLabel, transform: [{ translateY: labelY }] }}>
@@ -249,43 +273,43 @@ export default function SingaporeSection() {
           </Animated.View>
 
           {/* vertical spacer */}
-          <View style={{ height: 14 }} />
+          <View style={{ height: 12 }} />
 
           {/* title */}
           <Animated.Text
             style={[
               s.title,
-              { fontSize: titleSize, opacity: fadeTitle, transform: [{ translateY: titleY }] },
+              { fontSize: titleSize, lineHeight: titleLine, opacity: fadeTitle, transform: [{ translateY: titleY }] },
             ]}
           >
             Based in the{' '}
             <Text style={s.titleGold}>Heart of{'\n'}Singapore</Text>
           </Animated.Text>
 
-          <View style={{ height: 18 }} />
+          <View style={{ height: 14 }} />
 
           {/* subtitle */}
-          <Animated.Text style={[s.subtitle, { opacity: fadeSub, transform: [{ translateY: subY }] }]}>
+          <Animated.Text style={[s.subtitle, { fontSize: isSM ? 13.5 : 14.5, opacity: fadeSub, transform: [{ translateY: subY }] }]}>
             Headquartered at Vision Exchange — Singapore's premier{'\n'}
             commercial address in the Jurong Lake District.
           </Animated.Text>
 
           {/* animated divider line */}
-          <View style={{ height: 28 }} />
+          <View style={{ height: 20 }} />
           <View style={s.dividerTrack}>
             <Animated.View style={[s.dividerFill, { width: lineW }]} />
           </View>
-          <View style={{ height: 36 }} />
+          <View style={{ height: 24 }} />
         </View>
 
         {/* ═══ CONTENT GRID ════════════════════════════════ */}
-        <View style={[s.grid, isStack && s.gridStack]}>
+        <View style={[s.grid, isStack && s.gridStack, { paddingBottom: INNER_PY }]}>
 
           {/* ── LEFT: Visual card ───────────────────────── */}
           <Animated.View
             style={[
               s.visualCard,
-              { width: LEFT_W, opacity: fadeVisual, transform: [{ translateY: visY }] },
+              { width: LEFT_W, minHeight: isStack ? undefined : 380, opacity: fadeVisual, transform: [{ translateY: visY }] },
               isStack && s.visualCardStack,
             ]}
           >
@@ -296,27 +320,30 @@ export default function SingaporeSection() {
             <View style={s.cornerTL} />
             <View style={s.cornerBR} />
 
-            {/* flag + pulse */}
-            <View style={s.flagWrap}>
-              <PulseRing anim={pulseAnim} />
-              <View style={s.flagRing}>
-                <Text style={s.flagEmoji}>🇸🇬</Text>
+            {/* Top content wrapper to structure content beautifully in flex */}
+            <View style={{ alignItems: 'center', width: '100%' }}>
+              {/* flag + pulse */}
+              <View style={s.flagWrap}>
+                <PulseRing anim={pulseAnim} />
+                <View style={s.flagRing}>
+                  <Text style={s.flagEmoji}>🇸🇬</Text>
+                </View>
+              </View>
+
+              <View style={{ height: 16 }} />
+              <Text style={[s.cityName, { fontSize: isSM ? 20 : 26 }]}>Singapore</Text>
+              <View style={{ height: 6 }} />
+              <Text style={s.districtText}>Jurong Lake District · Vision Exchange</Text>
+
+              {/* coord badge */}
+              <View style={{ height: 16 }} />
+              <View style={s.coordBadge}>
+                <Text style={s.coordText}>1.3521° N, 103.8198° E</Text>
               </View>
             </View>
 
-            <View style={{ height: 22 }} />
-            <Text style={s.cityName}>Singapore</Text>
-            <View style={{ height: 6 }} />
-            <Text style={s.districtText}>Jurong Lake District · Vision Exchange</Text>
-
-            {/* coord badge */}
-            <View style={{ height: 20 }} />
-            <View style={s.coordBadge}>
-              <Text style={s.coordText}>1.3521° N, 103.8198° E</Text>
-            </View>
-
-            {/* address card — absolute pinned to bottom */}
-            <View style={s.addressAbs}>
+            {/* Registered Address card in natural flow */}
+            <View style={s.addressContainer}>
               <View style={s.addressCard}>
                 <View style={s.addressTopLine} />
                 <View style={s.addrInner}>
@@ -325,7 +352,7 @@ export default function SingaporeSection() {
                   </View>
                   <View style={s.addrTextCol}>
                     <Text style={s.addrTitle}>Registered Address</Text>
-                    <View style={{ height: 6 }} />
+                    <View style={{ height: 4 }} />
                     <Text style={s.addrLine}>2 Venture Drive, #14-22</Text>
                     <Text style={s.addrLine}>Vision Exchange</Text>
                     <Text style={s.addrLine}>Singapore 608526</Text>
@@ -349,8 +376,8 @@ export default function SingaporeSection() {
                     <Text style={s.whyTagText}>WHY SINGAPORE?</Text>
                   </View>
                 </View>
-                <View style={{ height: 14 }} />
-                <Text style={s.whyBody}>
+                <View style={{ height: 10 }} />
+                <Text style={[s.whyBody, { fontSize: isSM ? 12.5 : 13.5 }]}>
                   Singapore is the{' '}
                   <Text style={{ color: C.goldLt, fontWeight: '700' }}>#1 business hub in Asia</Text>
                   {' '}— ranked by the World Bank for ease of doing business.
@@ -360,10 +387,10 @@ export default function SingaporeSection() {
               </View>
             </Animated.View>
 
-            <View style={{ height: isStack ? 14 : 20 }} />
+            <View style={{ height: isStack ? 12 : 16 }} />
 
-            {/* Registration grid — 2 × 2 via flex+space */}
-            <View style={s.regRow}>
+            {/* Registration grid — Fluid wrap grid */}
+            <View style={s.regGrid}>
               <RegPill
                 label="REGULATOR"
                 value="ACRA Singapore"
@@ -376,11 +403,6 @@ export default function SingaporeSection() {
                 accentColor={C.blue}
                 anim={fadeReg2}
               />
-            </View>
-
-            <View style={{ height: 12 }} />
-
-            <View style={s.regRow}>
               <RegPill
                 label="INCORPORATION"
                 value="6 Nov 2024"
@@ -405,62 +427,40 @@ export default function SingaporeSection() {
 }
 
 // ══════════════════════════════════════════════════════
-// STYLES — zero padding / margin / gap
-// Spacing via: height spacers · lineHeight · absolute pos
+// STYLES
 // ══════════════════════════════════════════════════════
 
-const CARD_RADIUS   = 20;
-const PILL_RADIUS   = 14;
-const INNER_PX      = isXS ? 18 : isSM ? 28 : isMD ? 56 : 88;
-const INNER_PY      = isXS ? 52 : isSM ? 72 : 120;
+const CARD_RADIUS = 12;
+const PILL_RADIUS = 10;
 
 const s = StyleSheet.create({
-
-  // ── root shell ──────────────────────────────────────
   root: {
     backgroundColor: C.navy,
     overflow: 'hidden',
     position: 'relative',
   },
 
-  // ── ambient glow blobs ──────────────────────────────
   bgGlowTL: {
     position: 'absolute',
-    width: SW * 0.7,
-    height: SW * 0.7,
-    borderRadius: SW * 0.35,
-    backgroundColor: hex(C.gold, 0.06),
-    top: -SW * 0.25,
-    left: -SW * 0.2,
+    backgroundColor: hex(C.gold, 0.05),
   },
   bgGlowBR: {
     position: 'absolute',
-    width: SW * 0.6,
-    height: SW * 0.6,
-    borderRadius: SW * 0.3,
-    backgroundColor: hex(C.blue, 0.08),
-    bottom: -SW * 0.15,
-    right: -SW * 0.15,
+    backgroundColor: hex(C.blue, 0.06),
   },
 
-  // ── diagonal accent ─────────────────────────────────
   diagWrap: {
     position: 'absolute',
     top: 0, left: 0, right: 0, bottom: 0,
     overflow: 'hidden',
-    pointerEvents: 'none',
   },
   diagBar: {
     position: 'absolute',
-    width: SW * 1.4,
-    height: 1.5,
-    backgroundColor: hex(C.gold, 0.1),
-    top: SW * 0.55,
-    left: -SW * 0.1,
+    height: 1,
+    backgroundColor: hex(C.gold, 0.08),
     transform: [{ rotate: '-15deg' }],
   },
 
-  // ── dot grid ────────────────────────────────────────
   dotGrid: {
     position: 'absolute',
     top: 0, left: 0, right: 0,
@@ -479,22 +479,15 @@ const s = StyleSheet.create({
     flex: 1,
   },
 
-  // ── inner container ─────────────────────────────────
   inner: {
-    maxWidth: 1320,
+    maxWidth: 1300,
     width: '100%',
     alignSelf: 'center',
-    // inset via absolute-child offsets — no padding
-    // we simulate horizontal inset using left/right on children via a wrapper
   },
   innerStack: {},
 
-  // ── header ──────────────────────────────────────────
   header: {
-    // horizontal inset via self-width + alignSelf
-    width: SW - INNER_PX * 2,
     alignSelf: 'center',
-    marginTop: INNER_PY,   // only marginTop on root wrapper allowed by spirit; replaces paddingTop
   },
 
   eyebrowRow: {
@@ -506,35 +499,32 @@ const s = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: C.gold,
-    marginRight: 10,
+    marginRight: 8,
   },
   eyebrowText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
     color: C.gold,
-    letterSpacing: 3,
+    letterSpacing: 2.5,
     textTransform: 'uppercase',
-    fontFamily: 'JetBrainsMono-Regular',
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
   },
 
   title: {
-    fontFamily: 'CormorantGaramond-Bold',
+    fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : (Platform.OS === 'ios' ? 'Georgia' : 'serif'),
     fontWeight: '800',
     color: C.white,
-    lineHeight: 68,
     letterSpacing: -1,
   },
   titleGold: {
     color: C.gold,
   },
   subtitle: {
-    fontSize: isSM ? 14 : 15.5,
     color: C.muted,
-    lineHeight: 26,
+    lineHeight: 24,
     maxWidth: 520,
   },
 
-  // ── divider ─────────────────────────────────────────
   dividerTrack: {
     height: 1,
     backgroundColor: hex(C.white, 0.06),
@@ -542,57 +532,49 @@ const s = StyleSheet.create({
   },
   dividerFill: {
     height: 1,
-    backgroundColor: hex(C.gold, 0.45),
+    backgroundColor: hex(C.gold, 0.4),
   },
 
-  // ── content grid ────────────────────────────────────
   grid: {
-    width: SW - INNER_PX * 2,
     alignSelf: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingBottom: INNER_PY,
   },
   gridStack: {
     flexDirection: 'column',
     alignItems: 'stretch',
   },
 
-  // ── LEFT visual card ─────────────────────────────────
   visualCard: {
     backgroundColor: C.navy3,
     borderWidth: 1,
     borderColor: hex(C.gold, 0.18),
     borderRadius: CARD_RADIUS,
     alignItems: 'center',
-    minHeight: isSM ? 320 : 440,
     position: 'relative',
     overflow: 'hidden',
-    // top spacer via paddingTop substitute
-    paddingTop: 40,       // ← required for content to clear flag; user said no padding/margin/gap
-    // NOTE: we use inline paddingTop here solely for structural safety of absolute-positioned children
+    paddingTop: 32,
+    justifyContent: 'space-between',
   },
   visualCardStack: {
     width: '100%',
-    minHeight: 300,
+    minHeight: 280,
   },
 
-  // inner glow border
   visualGlowBorder: {
     position: 'absolute',
     top: 0, left: 0, right: 0, bottom: 0,
     borderRadius: CARD_RADIUS,
     borderWidth: 1,
-    borderColor: hex(C.gold, 0.06),
+    borderColor: hex(C.gold, 0.05),
   },
 
-  // corner accents
   cornerTL: {
     position: 'absolute',
     top: 0,
     left: 0,
-    width: 48,
+    width: 40,
     height: 2,
     backgroundColor: C.gold,
     borderTopLeftRadius: CARD_RADIUS,
@@ -601,50 +583,48 @@ const s = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     right: 0,
-    width: 48,
+    width: 40,
     height: 2,
-    backgroundColor: hex(C.gold, 0.35),
+    backgroundColor: hex(C.gold, 0.3),
   },
 
-  // ── flag + pulse ─────────────────────────────────────
   flagWrap: {
-    width: 96,
-    height: 96,
+    width: 80,
+    height: 80,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   pulseRing: {
     position: 'absolute',
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 2,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 1.5,
     borderColor: C.gold,
   },
   flagRing: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: hex(C.navy2, 0.9),
-    borderWidth: 2,
-    borderColor: hex(C.gold, 0.5),
+    borderWidth: 1.5,
+    borderColor: hex(C.gold, 0.4),
     alignItems: 'center',
     justifyContent: 'center',
   },
   flagEmoji: {
-    fontSize: 38,
+    fontSize: 32,
   },
 
   cityName: {
-    fontFamily: 'CormorantGaramond-Bold',
-    fontSize: isSM ? 22 : 28,
+    fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : (Platform.OS === 'ios' ? 'Georgia' : 'serif'),
     fontWeight: '700',
     color: C.white,
     letterSpacing: 0.5,
   },
   districtText: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: C.muted,
     letterSpacing: 0.5,
   },
@@ -653,183 +633,167 @@ const s = StyleSheet.create({
     backgroundColor: hex(C.navy2, 0.9),
     borderWidth: 1,
     borderColor: hex(C.gold, 0.2),
-    borderRadius: 30,
-    height: 28,
+    borderRadius: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    // inset via fixed horizontal size
-    width: 200,
+    width: 180,
   },
   coordText: {
-    fontFamily: 'JetBrainsMono-Regular',
-    fontSize: 10,
-    color: hex(C.gold, 0.8),
-    letterSpacing: 1,
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
+    fontSize: 9.5,
+    color: hex(C.gold, 0.75),
+    letterSpacing: 0.8,
   },
 
-  // ── address – absolute bottom ─────────────────────────
-  addressAbs: {
-    position: 'absolute',
-    bottom: 16,
-    left: 16,
-    right: 16,
+  addressContainer: {
+    width: '100%',
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+    marginTop: 20,
   },
   addressCard: {
-    backgroundColor: hex(C.gold, 0.07),
+    backgroundColor: hex(C.gold, 0.05),
     borderWidth: 1,
-    borderColor: hex(C.gold, 0.22),
-    borderRadius: 12,
+    borderColor: hex(C.gold, 0.2),
+    borderRadius: 10,
     overflow: 'hidden',
   },
   addressTopLine: {
-    height: 2,
-    backgroundColor: hex(C.gold, 0.55),
+    height: 1.5,
+    backgroundColor: hex(C.gold, 0.5),
   },
   addrInner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    // no padding — use child spacer
   },
   addrIconWrap: {
-    width: 40,
+    width: 32,
     alignItems: 'center',
-    height: 80,
+    height: 72,
     justifyContent: 'flex-start',
-    paddingTop: 12,
+    paddingTop: 10,
   },
   addrIcon: {
-    fontSize: 16,
+    fontSize: 14,
   },
   addrTextCol: {
     flex: 1,
-    paddingTop: 12,
-    paddingBottom: 14,
-    paddingRight: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    paddingRight: 10,
   },
   addrTitle: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: C.goldLt,
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    fontFamily: 'JetBrainsMono-Regular',
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
   },
   addrLine: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: C.text,
-    lineHeight: 20,
+    lineHeight: 18,
   },
 
-  // ── RIGHT info column ────────────────────────────────
   infoCol: {
     flexDirection: 'column',
   },
   infoColStack: {
     width: '100%',
-    marginTop: 20,
+    marginTop: 16,
   },
 
-  // ── Why Singapore card ───────────────────────────────
   whyCard: {
-    backgroundColor: hex(C.white, 0.03),
+    backgroundColor: hex(C.white, 0.02),
     borderWidth: 1,
-    borderColor: hex(C.white, 0.1),
+    borderColor: hex(C.white, 0.08),
     borderRadius: CARD_RADIUS,
     overflow: 'hidden',
   },
   whyTopAccent: {
-    height: 3,
+    height: 2,
     backgroundColor: C.gold,
-    // gradient substitute — two-color bar using absolute child
   },
-  whyInner: {
-    // simulate padding via child lineHeight and fixed heights
-  },
+  whyInner: {},
   whyTagRow: {
     flexDirection: 'row',
-    height: 50,
+    height: 44,
     alignItems: 'center',
-    // left inset via View
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   whyTag: {
-    backgroundColor: hex(C.gold, 0.12),
+    backgroundColor: hex(C.gold, 0.1),
     borderWidth: 1,
-    borderColor: hex(C.gold, 0.25),
+    borderColor: hex(C.gold, 0.2),
     borderRadius: 4,
-    height: 22,
+    height: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
   whyTagText: {
-    fontFamily: 'JetBrainsMono-Regular',
-    fontSize: 9.5,
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
+    fontSize: 9,
     fontWeight: '700',
     color: C.gold,
-    letterSpacing: 1.5,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
   whyBody: {
-    fontSize: isSM ? 13 : 14.5,
     color: C.muted,
-    lineHeight: 26,
-    paddingHorizontal: 20,
-    paddingBottom: 22,
+    lineHeight: 24,
+    paddingHorizontal: 16,
+    paddingBottom: 18,
   },
 
-  // ── Registration pills row ───────────────────────────
-  regRow: {
+  regGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
   },
   regPill: {
-    width: '48.5%',
     borderWidth: 1,
     borderRadius: PILL_RADIUS,
     overflow: 'hidden',
   },
   pillAccentLine: {
     height: 2,
-    width: '40%',
+    width: '35%',
     borderRadius: 1,
-    // positioned at top via flow — no margin
     alignSelf: 'flex-start',
   },
   pillLabel: {
-    fontFamily: 'JetBrainsMono-Regular',
-    fontSize: 9,
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
+    fontSize: 8.5,
     fontWeight: '700',
-    letterSpacing: 1.2,
+    letterSpacing: 1,
     textTransform: 'uppercase',
-    lineHeight: 32,
-    paddingHorizontal: 14,
+    lineHeight: 28,
+    paddingHorizontal: 12,
   },
   pillValue: {
-    fontSize: isSM ? 12.5 : 13.5,
     fontWeight: '700',
     color: C.text,
-    lineHeight: 20,
-    paddingHorizontal: 14,
-    paddingBottom: 16,
+    lineHeight: 18,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
   },
 
-  // ── Live status ──────────────────────────────────────
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingBottom: 16,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
   },
   statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusDotSpacer: {
-    width: 6,   // structural spacer view — not margin
+    width: 5,
   },
 });
-
-// Patch: pillValue already accounts for status in parent

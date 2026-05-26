@@ -94,29 +94,29 @@ export function useResponsive(): ResponsiveState {
   };
 
   const getGutter = (): number => {
-    if (width >= BREAKPOINTS.lg) return 24;
-    if (width >= BREAKPOINTS.sm) return 20;
-    return 16;
+    if (width >= BREAKPOINTS.lg) return 20;
+    if (width >= BREAKPOINTS.sm) return 16;
+    return 12;
   };
 
   const getMargin = (): number => {
-    if (width >= BREAKPOINTS['2xl']) return 88;
-    if (width >= BREAKPOINTS.xl) return 72;
-    if (width >= BREAKPOINTS.lg) return 56;
-    if (width >= BREAKPOINTS.md) return 40;
-    if (width >= BREAKPOINTS.sm) return 24;
-    return 16;
+    if (width >= BREAKPOINTS['2xl']) return 64;
+    if (width >= BREAKPOINTS.xl) return 48;
+    if (width >= BREAKPOINTS.lg) return 36;
+    if (width >= BREAKPOINTS.md) return 24;
+    if (width >= BREAKPOINTS.sm) return 16;
+    return 12;
   };
 
   const getSpacing = () => {
     const scale = width >= BREAKPOINTS.lg ? 1 : width >= BREAKPOINTS.md ? 0.9 : 0.8;
     return {
-      xs: Math.round(4 * scale),
-      sm: Math.round(8 * scale),
-      md: Math.round(16 * scale),
-      lg: Math.round(24 * scale),
-      xl: Math.round(32 * scale),
-      '2xl': Math.round(48 * scale),
+      xs: Math.round(3 * scale),
+      sm: Math.round(6 * scale),
+      md: Math.round(12 * scale),
+      lg: Math.round(18 * scale),
+      xl: Math.round(24 * scale),
+      '2xl': Math.round(36 * scale),
     };
   };
 

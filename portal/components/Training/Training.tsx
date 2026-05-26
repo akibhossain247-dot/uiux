@@ -18,9 +18,9 @@ import {
   TextInput, Platform, Animated, Easing, useWindowDimensions,
 } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 
 // ── BREAKPOINTS ────────────────────────────────────────────────────
-const BP = { sm: 480, md: 768, lg: 1100, xl: 1400 };
 const PAGE_SIZES = [10, 25, 50, 100];
 // Minimum rendered table width when horizontal-scrolling on tablet
 const TABLE_MIN_W = 680;
@@ -524,12 +524,11 @@ function resolveSubModule(forcedTab?: string): SubModule {
 // ROOT COMPONENT
 // ══════════════════════════════════════════════════════════════════
 export default function Training({ forcedTab }: { forcedTab?: string }) {
-  const { colors: themeC, typography: f, animationsEnabled } = usePortalTheme();
-  // Force light theme overlay on top of portal theme
-  const c = useMemo(() => ({ ...themeC, ...LIGHT }), [themeC]);
-  const { width } = useWindowDimensions();
-  const isPhone = width < BP.sm;
-  const isTablet = width >= BP.sm && width < BP.lg;
+  const { colors: c, typography: f, animationsEnabled, radiusSm: r, shadows: sh, isDark, borderThickness: bt } = usePortalTheme();
+  const bp = useBreakpoint();
+  const { isPhone, isTablet, isDesktop, width, fontScale } = bp;
+
+  const fontWeight = f.fontWeight as any;
 
   // Sub-module routing
   const [subModule, setSubModule] = useState<SubModule>(resolveSubModule(forcedTab));

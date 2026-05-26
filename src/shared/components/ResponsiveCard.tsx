@@ -27,8 +27,8 @@ export default function ResponsiveCard({
 
   const getCardStyle = () => {
     const baseStyle: any = {
-      padding: responsive.isMobile ? 16 : responsive.isTablet ? 20 : 24,
-      borderRadius: responsive.isMobile ? 12 : 16,
+      padding: responsive.isMobile ? 12 : responsive.isTablet ? 16 : 20,
+      borderRadius: responsive.isMobile ? 10 : 12,
       backgroundColor: 'rgba(255,255,255,0.03)',
     };
 
@@ -36,7 +36,7 @@ export default function ResponsiveCard({
       case 'elevated':
         baseStyle.backgroundColor = 'rgba(255,255,255,0.05)';
         if (isWeb) {
-          baseStyle.boxShadow = '0 4px 24px rgba(0,0,0,0.3)';
+          baseStyle.boxShadow = '0 4px 20px rgba(0,0,0,0.3)';
         }
         break;
       case 'outlined':

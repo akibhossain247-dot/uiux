@@ -1,8 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Animated, Dimensions, Platform } from 'react-native';
-
-const { width, height } = Dimensions.get('window');
-const isMobile = width < 768;
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Animated, useWindowDimensions, Platform } from 'react-native';
 
 const colors = {
   gold: '#C9A227',
@@ -28,6 +25,9 @@ interface ContactSectionProps {
  * - Smooth form interactions
  */
 export default function PremiumContactSection({ onSubmit }: ContactSectionProps) {
+  const { width, height } = useWindowDimensions();
+  const isMobile = width < 768;
+
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -163,7 +163,7 @@ export default function PremiumContactSection({ onSubmit }: ContactSectionProps)
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { minHeight: height }]}>
       {/* Animated Background Layer */}
       <View style={styles.backgroundLayer}>
         {/* Main Glow Orbs */}
@@ -204,7 +204,7 @@ export default function PremiumContactSection({ onSubmit }: ContactSectionProps)
           <View style={styles.headerBadge}>
             <Text style={styles.badgeText}>GET IN TOUCH</Text>
           </View>
-          <Text style={styles.headerTitle}>
+          <Text style={[styles.headerTitle, { fontSize: isMobile ? 30 : 44 }]}>
             Let's<Text style={styles.goldText}> Connect</Text>
           </Text>
           <Text style={styles.headerSubtitle}>
@@ -218,9 +218,9 @@ export default function PremiumContactSection({ onSubmit }: ContactSectionProps)
         </View>
 
         {/* Contact Grid */}
-        <View style={styles.gridContainer}>
+        <View style={[styles.gridContainer, isMobile ? { flexDirection: 'column', paddingHorizontal: 16, marginBottom: 40 } : { flexDirection: 'row', paddingHorizontal: 40, marginBottom: 60 }]}>
           {/* Left - Info Cards */}
-          <View style={styles.infoColumn}>
+          <View style={[styles.infoColumn, isMobile ? { marginRight: 0, marginBottom: 24 } : { marginRight: 30, marginBottom: 0 }]}>
             {[
               { icon: '📍', label: 'Registered Address', value: '2 Venture Drive, #14-22, Vision Exchange, Singapore 608526', color: colors.gold },
               { icon: '📧', label: 'General Enquiries', value: 'info@spgroupsg.com', color: '#2563EB' },
@@ -278,7 +278,7 @@ export default function PremiumContactSection({ onSubmit }: ContactSectionProps)
               </View>
 
               {/* Name & Email Row */}
-              <View style={styles.formRow}>
+              <View style={[styles.formRow, isMobile ? { flexDirection: 'column', gap: 0 } : { flexDirection: 'row', gap: 16 }]}>
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Name</Text>
                   <View style={[
@@ -401,7 +401,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.darkNavy,
     position: 'relative',
     overflow: 'hidden',
-    minHeight: height,
   },
 
   // Background Layer
@@ -492,7 +491,7 @@ const styles = StyleSheet.create({
   },
   headerBadge: {
     backgroundColor: 'rgba(201, 162, 39, 0.1)',
-    borderRadius: 20,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(201, 162, 39, 0.25)',
     marginBottom: 20,
@@ -508,7 +507,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: isMobile ? 32 : 52,
     fontWeight: '700',
     color: colors.white,
     marginBottom: 16,
@@ -544,15 +542,11 @@ const styles = StyleSheet.create({
   // Grid Container
   gridContainer: {
     flexDirection: 'row',
-    paddingHorizontal: isMobile ? 16 : 40,
-    marginBottom: 80,
   },
 
   // Info Column
   infoColumn: {
     flex: 1,
-    marginRight: isMobile ? 0 : 30,
-    marginBottom: isMobile ? 30 : 0,
   },
   infoCard: {
     position: 'relative',
@@ -564,14 +558,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 14,
+    borderRadius: 10,
     opacity: 0.05,
   },
   infoCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.02)',
-    borderRadius: 14,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.05)',
     paddingVertical: 16,
@@ -580,7 +574,7 @@ const styles = StyleSheet.create({
   infoIconContainer: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -628,7 +622,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: 'rgba(201, 162, 39, 0.05)',
-    borderRadius: 20,
+    borderRadius: 12,
     ...Platform.select({
       web: {
         boxShadow: `0 0 30px ${colors.gold}33`,
@@ -643,7 +637,7 @@ const styles = StyleSheet.create({
   },
   formCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.02)',
-    borderRadius: 20,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     paddingVertical: 32,
@@ -709,7 +703,7 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },

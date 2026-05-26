@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
 import { usePortalStore } from '@portal/context/PortalState';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 
 type RecruitmentTab = 'recruitment' | 'job_post' | 'applicants' | 'interview_flow' | 'onboarding';
 type JobStatus = 'Draft' | 'Open' | 'Screening' | 'Interviewing' | 'Closed';

@@ -1,23 +1,32 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Platform, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 interface AnnouncementBannerProps {
   message?: string;
   onClose?: () => void;
+  visible?: boolean;
 }
 
-export default function AnnouncementBanner({ message, onClose }: AnnouncementBannerProps) {
-  const [visible, setVisible] = useState(true);
+export default function AnnouncementBanner({ message, onClose, visible = true }: AnnouncementBannerProps) {
   const slideAnim = React.useRef(new Animated.Value(-100)).current;
 
-  React.useEffect(() => {
-    Animated.spring(slideAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      friction: 8,
-    }).start();
-  }, []);
+  // Handle visibility changes
+  useEffect(() => {
+    if (visible) {
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        useNativeDriver: true,
+        friction: 8,
+      }).start();
+    } else {
+      Animated.timing(slideAnim, {
+        toValue: -100,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [visible]);
 
   const handleClose = () => {
     Animated.timing(slideAnim, {
@@ -25,7 +34,6 @@ export default function AnnouncementBanner({ message, onClose }: AnnouncementBan
       duration: 300,
       useNativeDriver: true,
     }).start(() => {
-      setVisible(false);
       onClose?.();
     });
   };

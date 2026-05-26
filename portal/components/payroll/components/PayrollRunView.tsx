@@ -5,7 +5,8 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, StyleSheet } from 'react-native';
 import { T, fmt, fmtK, buildInput as buildInputUtil, calcPayroll as calcPayrollUtil } from '../utils/calculations';
-import { Avatar, Badge, StatusBadge, SearchInput, SSelect, Divider } from './ui/SharedComponents';
+import { StatusBadge, SearchInput, SSelect } from './ui/SharedComponents';
+import { Avatar, Badge, Divider } from '@portal/components/ui/DesignSystem';
 import { COMPANIES, SISTER_COMPANIES, DEPARTMENTS, DESIGNATIONS } from '../api/mockData';
 import type { PayrollRecord, PayrollFilters } from '../types';
 
@@ -33,15 +34,15 @@ function TopFilterBar({
   const coOptions = [{ value: '', label: 'All Companies' }, ...COMPANIES.map(c => ({ value: c.id, label: c.name }))];
   const scOptions = [
     { value: '', label: 'All Branches' },
-    ...SISTER_COMPANIES.filter(s => !filters.companyId || s.parentId === filters.companyId).map(s => ({ value: s.id, label: s.name })),
+    ...SISTER_COMPANIES.filter(s => !filters.companyId || (s as any).parentId === filters.companyId).map(s => ({ value: s.id, label: s.name })),
   ];
   const deptOptions = [
     { value: '', label: 'All Departments' },
-    ...DEPARTMENTS.filter(d => !filters.companyId || d.companyId === filters.companyId).map(d => ({ value: d.id, label: d.name })),
+    ...DEPARTMENTS.filter(d => !filters.companyId || (d as any).companyId === filters.companyId).map(d => ({ value: d.id, label: d.name })),
   ];
   const desigOptions = [
     { value: '', label: 'All Designations' },
-    ...DESIGNATIONS.filter(d => !filters.deptId || d.deptId === filters.deptId).map(d => ({ value: d.id, label: d.name })),
+    ...DESIGNATIONS.filter(d => !filters.deptId || (d as any).deptId === filters.deptId).map(d => ({ value: d.id, label: d.name })),
   ];
   const statusOptions = [
     { value: '', label: 'All Status' },
@@ -73,7 +74,7 @@ function TopFilterBar({
           style={[s.filterToggle, open && s.filterToggleActive]}
         >
           <Text style={[s.filterToggleText, open && s.filterToggleTextActive]}>⚡ Advanced Filters</Text>
-          {hasFilters && <Badge label="ON" color={T.gold} size="sm" />}
+          {hasFilters && <Badge label="ON" type="warning" />}
         </TouchableOpacity>
         {hasFilters && (
           <TouchableOpacity
@@ -303,7 +304,7 @@ export default function PayrollRun({ records, onRun }: PayrollRunProps) {
                       </View>
                     </View>
                     <View style={[s.td, { width: 160, flexDirection: 'row', gap: 8 }]}>
-                      <Avatar name={r.emp.name} size={28} />
+                      <Avatar name={r.emp.name} color={[T.gold, T.green, T.blue, T.purple, T.teal][i % 5]} size={28} />
                       <View>
                         <Text style={s.empName} numberOfLines={1}>{r.emp.name}</Text>
                         <Text style={s.empId}>{r.emp.id}</Text>
@@ -313,7 +314,7 @@ export default function PayrollRun({ records, onRun }: PayrollRunProps) {
                       <Text style={s.tdText} numberOfLines={1}>{r.emp.dept}</Text>
                     </View>
                     <View style={[s.td, { width: 80 }]}>
-                      <Badge label={r.emp.paymentMode} color={T.sapphire} size="sm" />
+                      <Badge label={r.emp.paymentMode} type="info" />
                     </View>
                     <View style={[s.td, { width: 90, alignItems: 'flex-end' }]}>
                       <Text style={s.monoText}>{c ? fmtK(c.basicPay) : '—'}</Text>
@@ -345,7 +346,7 @@ export default function PayrollRun({ records, onRun }: PayrollRunProps) {
                       </Text>
                     </View>
                     <View style={[s.td, { width: 90, alignItems: 'center' }]}>
-                      <StatusBadge status={c ? 'approved' : 'pending'} />
+                      <StatusBadge label={c ? 'Approved' : 'Pending'} type={c ? 'success' : 'warning'} />
                     </View>
                     <View style={[s.td, { width: 60, flexDirection: 'row', gap: 6, justifyContent: 'center' }]}>
                       <TouchableOpacity onPress={() => setExpandedId(isExp ? null : r.emp.id)} style={s.rowBtn}>
@@ -362,7 +363,7 @@ export default function PayrollRun({ records, onRun }: PayrollRunProps) {
                     <View style={s.expanded}>
                       <View style={s.expandedTitleRow}>
                         <Text style={s.expandedTitle}>Logical Breakdown — Header Analysis</Text>
-                        <Badge label="AI Validated" color={T.green} size="sm" />
+                        <Badge label="AI Validated" type="success" />
                       </View>
                       <View style={s.grid}>
                         {[

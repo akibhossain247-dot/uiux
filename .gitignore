@@ -18,6 +18,8 @@ web-build/
 Thumbs.db
 *.log
 
+.env
+
 # IDE
 .vscode/
 .idea/

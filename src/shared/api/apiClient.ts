@@ -35,8 +35,10 @@ class ApiClient {
   }
 
   private async loadToken() {
+    if (typeof window === 'undefined') return;
+    
     try {
-      this.token = await AsyncStorage.getItem('@sp_group_token');
+      this.token = await AsyncStorage.getItem('@sp_portal_auth_token');
     } catch (error) {
       console.error('Failed to load token:', error);
     }
@@ -44,12 +46,12 @@ class ApiClient {
 
   async setToken(token: string) {
     this.token = token;
-    await AsyncStorage.setItem('@sp_group_token', token);
+    await AsyncStorage.setItem('@sp_portal_auth_token', token);
   }
 
   async clearToken() {
     this.token = null;
-    await AsyncStorage.removeItem('@sp_group_token');
+    await AsyncStorage.removeItem('@sp_portal_auth_token');
   }
 
   private async request<T>(
@@ -131,7 +133,7 @@ class ApiClient {
 
 // Create singleton instance
 export const apiClient = new ApiClient(
-  process.env.EXPO_PUBLIC_API_URL || 'https://api.spgroup.com'
+  process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5215'
 );
 
 export default apiClient;

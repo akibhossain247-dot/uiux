@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
 import { usePortalStore } from '@portal/context/PortalState';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 
 /**
  * ═══════════════════════════════════════════════════════
@@ -31,6 +32,7 @@ const initialProjects = [
 export default function Projects() {
   const { colors, typography, radiusSm } = usePortalTheme();
   const { activeTab } = usePortalStore();
+  const { width, isPhone, isTablet, isDesktop } = useBreakpoint();
 
   const [projects, setProjects] = useState(initialProjects);
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
@@ -84,6 +86,7 @@ export default function Projects() {
 
 function ProjectInitForm({ onSubmit }: any) {
   const { colors, radius, shadows } = usePortalTheme();
+  const { isPhone, isTablet, isDesktop } = useBreakpoint();
   
   const [name, setName] = useState('');
   const [client, setClient] = useState('');
@@ -96,14 +99,14 @@ function ProjectInitForm({ onSubmit }: any) {
       <View style={[styles.panelHeader, { borderBottomColor: colors.border, paddingVertical: 16 }]}>
         <Text style={[styles.panelTitle, { color: colors.textPrimary, fontSize: 16 }]}>Initialize Project Charter</Text>
       </View>
-      <ScrollView style={{ padding: 24 }}>
+      <ScrollView style={{ padding: isPhone ? 16 : 24 }}>
         <Text style={{ color: colors.textSecondary, marginBottom: 24, fontSize: 13 }}>
           Deploy a new project workspace. This will immediately trigger the PMO pipeline and lock initial baseline estimates.
         </Text>
 
-        <View style={{ flexDirection: Platform.OS === 'web' && window.innerWidth > 768 ? 'row' : 'column', gap: 24 }}>
+        <View style={{ flexDirection: isPhone ? 'column' : 'row', gap: isPhone ? 16 : 24 }}>
           {/* Left Column */}
-          <View style={{ flex: 1, gap: 20 }}>
+          <View style={{ flex: 1, gap: isPhone ? 12 : 20 }}>
             <View>
               <Text style={[styles.label, { color: colors.textPrimary }]}>Project Title <Text style={{color:colors.ruby}}>*</Text></Text>
               <TextInput 

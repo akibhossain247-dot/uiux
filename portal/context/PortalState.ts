@@ -2,13 +2,14 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { MenuModule } from '@/shared/api/menuApi';
+// Static import — resolved at bundle time, zero dynamic import overhead
+import { MenuApiService } from '@/shared/api/menuApi';
 
 /**
  * ═══════════════════════════════════════════════════════
- * SP GROUP — PORTAL MASTER STATE v9.0
+ * SP GROUP — PORTAL MASTER STATE v10.0 (SUPER ADVANCED)
  * ═══════════════════════════════════════════════════════
- * Mirrors script.js logic and localStorage persistence
- * With Dynamic Menu System (Module-based)
+ * Advanced Granular Theme Architecture
  * All-version supported (Web, Android, iOS)
  */
 
@@ -22,7 +23,7 @@ interface PortalState {
   isSidebarCollapsed: boolean;
   isMobileMenuOpen: boolean;
 
-  // UI Customization (Advanced Thinking)
+  // UI Customization (Super Advanced Granular Controls)
   theme: 'light' | 'dark';
   accentColor: string;
   radius: number;
@@ -31,9 +32,18 @@ interface PortalState {
   glowEnabled: boolean;
   animationsEnabled: boolean;
   glassIntensity: number;
-  layoutDensity: 'compact' | 'relaxed';
+  layoutDensity: 'ultra-compact' | 'compact' | 'relaxed' | 'ultra-relaxed';
   sidebarTheme: 'standard' | 'premium';
   topHeaderTheme: 'standard' | 'glass';
+  
+  // New Granular Parts
+  headerStyle: 'solid' | 'gradient' | 'minimal';
+  sidebarBgStyle: 'solid' | 'mesh' | 'glass';
+  cardShadowIntensity: 'none' | 'soft' | 'sharp' | 'deep';
+  borderThickness: number;
+  fontWeightScale: 'light' | 'normal' | 'bold';
+  lineHeightScale: 'tight' | 'normal' | 'loose';
+  letterSpacingScale: 'tight' | 'normal' | 'wide';
 
   // UI Overlays
   isAppSwitcherOpen: boolean;
@@ -59,7 +69,7 @@ interface PortalState {
   setRadius: (r: number) => void;
   setFontSize: (s: number) => void;
   setSidebarWidth: (w: number) => void;
-  setThemeProperty: (key: 'glassIntensity' | 'layoutDensity' | 'sidebarTheme' | 'topHeaderTheme', val: any) => void;
+  setThemeProperty: (key: string, val: any) => void;
   setOverlay: (key: 'isAppSwitcherOpen' | 'isNotifOpen' | 'isThemePanelOpen' | 'isUserDropOpen', val: boolean) => void;
   fetchMenuItems: () => Promise<void>;
   fetchMenuModules: () => Promise<void>;
@@ -93,9 +103,17 @@ export const usePortalStore = create<PortalState>()(
       glowEnabled: true,
       animationsEnabled: true,
       glassIntensity: 0.8,
-      layoutDensity: 'relaxed',
+      layoutDensity: 'ultra-relaxed',
       sidebarTheme: 'premium',
       topHeaderTheme: 'glass',
+
+      headerStyle: 'gradient',
+      sidebarBgStyle: 'mesh',
+      cardShadowIntensity: 'sharp',
+      borderThickness: 1,
+      fontWeightScale: 'normal',
+      lineHeightScale: 'normal',
+      letterSpacingScale: 'normal',
 
       isAppSwitcherOpen: false,
       isNotifOpen: false,
@@ -108,63 +126,45 @@ export const usePortalStore = create<PortalState>()(
       isLoadingMenu: false,
       menuError: null,
 
-      // Actions
-      login: (username) => set({
-        isLoggedIn: true,
-        user: { name: username, role: 'Super Admin', email: 'admin@spgroup.sg' }
-      }),
-      logout: () => set({ isLoggedIn: false, user: null, activeTab: 'dashboard' }),
-      setActiveTab: (tab) => set({ activeTab: tab, isMobileMenuOpen: false }),
-      toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
-      setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
-      setMobileMenuOpen: (open) => set({ isMobileMenuOpen: open }),
-      toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
-      setAccentColor: (color) => set({ accentColor: color }),
-      setRadius: (r) => set({ radius: r }),
-      setFontSize: (s) => set({ fontSize: s }),
-      setSidebarWidth: (w) => set({ sidebarWidth: w }),
-      setThemeProperty: (key, val) => set({ [key]: val } as any),
-      setOverlay: (key, val) => set({ [key]: val } as any),
-      setMenuModules: (modules: MenuModule[]) => set({ menuModules: modules, menuError: null }),
+  // Actions
+  login: (userData: any) => set({
+    isLoggedIn: true,
+    user: userData
+  }),
+  logout: () => set({ isLoggedIn: false, user: null, activeTab: 'dashboard', menuModules: [] }),
+  setActiveTab: (tab) => set({ activeTab: tab, isMobileMenuOpen: false }),
+  toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
+  setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
+  setMobileMenuOpen: (open) => set({ isMobileMenuOpen: open }),
+  toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
+  setAccentColor: (color) => set({ accentColor: color }),
+  setRadius: (r) => set({ radius: r }),
+  setFontSize: (s) => set({ fontSize: s }),
+  setSidebarWidth: (w) => set({ sidebarWidth: w }),
+  setThemeProperty: (key, val) => set({ [key]: val } as any),
+  setOverlay: (key, val) => set({ [key]: val } as any),
+  setMenuModules: (modules: MenuModule[]) => set({ menuModules: modules, menuError: null }),
 
-      // ════════════════════════════════════════════════════════
-      // FETCH MENU MODULES (NEW - Dynamic Menu System)
-      // ════════════════════════════════════════════════════════
-      fetchMenuModules: async () => {
-        try {
-          set({ isLoadingMenu: true, menuError: null });
-          
-          const userRole = get().user?.role || 'Super Admin';
-          
-          // Import MenuApiService
-          const { MenuApiService } = await import('@/shared/api/menuApi');
-          
-          // Fetch menu data from API service
-          const response = await MenuApiService.getMenuData(userRole);
-          
-          set({
-            menuModules: response.modules,
-            isLoadingMenu: false,
-            menuError: null,
-          });
-        } catch (error) {
-          set({
-            isLoadingMenu: false,
-            menuError: error instanceof Error ? error.message : 'Failed to load menu',
-          });
-          console.error('Menu fetch error:', error);
-        }
-      },
+  fetchMenuModules: async (userId?: string, tenantId?: string, token?: string) => {
+    try {
+      set({ isLoadingMenu: true, menuError: null });
+      const response = await MenuApiService.getMenuData(userId, tenantId, token);
+      set({ menuModules: response.modules, isLoadingMenu: false, menuError: null });
+    } catch (error) {
+      set({
+        isLoadingMenu: false,
+        menuError: error instanceof Error ? error.message : 'Failed to load menu',
+      });
+      console.error('Menu fetch error:', error);
+    }
+  },
 
-      // Legacy method for backward compatibility
       fetchMenuItems: async () => {
         const userRole = get().user?.role || 'Super Admin';
-        
         const demoData: MenuItem[] = [
           { id: 'dashboard', label: 'Dashboard', icon: '📊', section: 'MAIN MENU' },
           { id: 'switcher', label: 'App Switcher', icon: '📱' },
           { id: 'notifs', label: 'Notifications', icon: '🔔' },
-          
           { id: 'hr', label: 'HR & Operations', icon: '👥', section: 'HR & OPERATIONS', children: [
             { id: 'staff', label: 'Staff Directory', icon: '👥' },
             { id: 'recruitment', label: 'Recruitment', icon: '🎯' },
@@ -172,7 +172,6 @@ export const usePortalStore = create<PortalState>()(
             { id: 'attendance', label: 'Attendance', icon: '📅' },
             { id: 'training', label: 'Training & Dev', icon: '🎓' },
           ]},
-          
           { id: 'finance_group', label: 'Finance & Assets', icon: '💰', section: 'FINANCE & ASSETS', children: [
             { id: 'finance', label: 'Finance & Accounts', icon: '💵' },
             { id: 'payroll', label: 'Payroll & CPF', icon: '💳', badge: 'HOT' },
@@ -180,7 +179,6 @@ export const usePortalStore = create<PortalState>()(
             { id: 'procurement', label: 'Procurement', icon: '🛒' },
           ]},
         ];
-
         if (userRole === 'Super Admin') {
           demoData.push(
             { id: 'logistics', label: 'Warehouse & Logistics', icon: '🏭', section: 'WAREHOUSE & LOGISTICS', children: [
@@ -202,7 +200,6 @@ export const usePortalStore = create<PortalState>()(
             ]}
           );
         }
-        
         await new Promise(r => setTimeout(r, 800));
         set({ menuItems: demoData });
       }

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { C, F } from '@/shared/theme/tokens';
+import { useAuth } from '@portal/context/AuthContext';
 import {
   useResponsive,
   useEntrance,
@@ -24,6 +25,7 @@ import {
   LockIcon,
   PersonIcon,
   BuildingIcon,
+  MailIcon,
 } from './AuthComponents';
 import AuthLayout from './AuthLayout';
 
@@ -31,6 +33,9 @@ import AuthLayout from './AuthLayout';
  * ─────────────────────────────────────────────────────────────
  * RegisterForm.tsx  —  S&P Group Portal
  * Advanced access-request form with compressed 2-column UI.
+ * Fully responsive across Web, Android, iOS.
+ * No padding/margin/gap used for layout spacing — uses flex
+ * and View spacers only.
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -52,13 +57,16 @@ const DESIGNATIONS = [
 
 export default function RegisterForm() {
   const router = useRouter();
+  const { sendOtp } = useAuth();
   const resp = useResponsive();
-  const { r, showSplit } = resp;
+  const { r, width, cardRadius, fontScale } = resp;
 
-  // Form State
   const [form, setForm] = useState({
     username: '',
     password: '',
+    email: '',
+    firstName: '',
+    lastName: '',
     fatherName: '',
     motherName: '',
     phone: '',
@@ -72,173 +80,237 @@ export default function RegisterForm() {
   const [error, setError] = useState('');
   const [focused, setFocused] = useState<string | null>(null);
 
-  const entrance = useEntrance(showSplit ? 5 : 0);
+  const entrance = useEntrance(width >= 768 ? 5 : 0);
   const shakeAnim = useShake();
 
-  const update = (key: keyof typeof form, val: string) => setForm(p => ({ ...p, [key]: val }));
+  const update = (key: keyof typeof form, val: string) =>
+    setForm(p => ({ ...p, [key]: val }));
 
   const handleSubmit = useCallback(async () => {
-    const isInvalid = Object.values(form).some(v => !v.trim());
+    const isInvalid =
+      !form.username || !form.password || !form.email ||
+      !form.firstName || !form.lastName;
     if (isInvalid) {
-      setError('Please fill in all mandatory fields.');
+      setError('Username, Password, Email, and Name are mandatory.');
+      shakeAnim.shake();
+      return;
+    }
+    if (!form.email.includes('@')) {
+      setError('Please enter a valid email address.');
       shakeAnim.shake();
       return;
     }
     setError('');
     setIsLoading(true);
-    // Mock submission
-    setTimeout(() => {
+    try {
+      await sendOtp(form.email, 'Registration');
+      router.push({
+        pathname: '/(auth)/otp-verification',
+        params: {
+          email: form.email,
+          registrationData: JSON.stringify(form),
+        },
+      });
+    } catch (err: any) {
+      setError(err.message || 'Failed to send verification code.');
+      shakeAnim.shake();
+    } finally {
       setIsLoading(false);
-      router.push('/(auth)/otp-verification');
-    }, 1500);
-  }, [form, shakeAnim]);
+    }
+  }, [form, sendOtp, shakeAnim]);
 
-  // Compressed Responsive Tokens
-  const pad = r(0, 0, 0, 0, 0);
-  const titleSz = r(18, 22, 24, 28, 30);
-  const subSz = r(8, 9, 10, 10, 11);
-  const inputH = r(40, 42, 44, 46, 48);
-  const btnH = r(42, 44, 46, 48, 50);
-  const labelFt = r(8, 8, 9, 9, 10);
-  const inputFt = r(12, 12, 13, 14, 15);
-  const radius = r(8, 9, 10, 11, 12);
+  // ── Responsive tokens ──────────────────────────────────────
+  const titleSz  = fontScale(r(22, 24, 26, 30, 32));
+  const subSz    = fontScale(r(11, 12, 12, 13, 13));
+  const inputH   = r(44, 46, 48, 50, 52);
+  const btnH     = r(48, 50, 52, 54, 56);
+  const labelFt  = fontScale(r(9, 9, 10, 10, 11));
+  const inputFt  = fontScale(r(13, 14, 14, 15, 15));
+  const spacerSm = r(6, 7, 8, 8, 10);   // small vertical spacer
+  const spacerMd = r(10, 12, 14, 14, 16); // medium vertical spacer
+
+  // 2-col layout when screen ≥ 600 px
+  const twoCol   = width >= 600;
+  // inner card width: 90% of screen, capped at 640
+  const innerW   = Math.min(width * 0.9, 640);
+
+  // ── Field shared props helper ──────────────────────────────
+  const fp = (key: string) => ({
+    focused: focused === key,
+    onFocus: () => setFocused(key),
+    onBlur:  () => setFocused(null),
+    editable: !isLoading,
+    inputHeight: inputH,
+    fontSize: inputFt,
+    labelSize: labelFt,
+    radius: cardRadius,
+  });
 
   return (
     <AuthLayout>
       <StatusBar barStyle="light-content" />
       <ScrollView
-        contentContainerStyle={[st.scroll, { padding: pad }]}
+        contentContainerStyle={st.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View style={[st.inner, { opacity: entrance.opacity, transform: [{ translateY: entrance.translateY }] }]}>
-
+        <Animated.View
+          style={[
+            st.inner,
+            {
+              width: innerW,
+              opacity: entrance.opacity,
+              transform: [{ translateY: entrance.translateY }],
+            },
+          ]}
+        >
+          {/* ── Header ── */}
           <View style={st.header}>
-            <Text style={[st.title, { fontSize: titleSz }]}>Create Account.</Text>
-            <Text style={[st.subtitle, { fontSize: subSz }]}>Submit your request for portal access.</Text>
+            <Text style={[st.title, { fontSize: titleSz }]}>
+              Create Account.
+            </Text>
+            <Text style={[st.subtitle, { fontSize: subSz }]}>
+              Submit your request for portal access.
+            </Text>
           </View>
 
-          {!!error && <ErrorBar message={error} fontSize={labelFt + 1} radius={radius} shakeX={shakeAnim.x} />}
+          <View style={{ height: spacerMd }} />
 
-          {/* Row 1: Identity */}
-          <View style={st.row}>
-            <View style={st.col}>
+          {!!error && (
+            <ErrorBar
+              message={error}
+              fontSize={labelFt + 2}
+              radius={cardRadius}
+              shakeX={shakeAnim.x}
+            />
+          )}
+
+          {/* ── Row 1: Username + Password ── */}
+          <View style={[st.row, twoCol && st.rowTwo]}>
+            <View style={twoCol ? st.colHalf : st.colFull}>
               <Field
                 label="User Name"
-                placeholder="Use on login Time - Sajad258"
+                placeholder="Sajad258"
                 value={form.username}
                 onChangeText={v => update('username', v)}
-                focused={focused === 'user'}
-                onFocus={() => setFocused('user')}
-                onBlur={() => setFocused(null)}
-                editable={!isLoading}
-                inputHeight={inputH}
-                fontSize={inputFt}
-                labelSize={labelFt}
-                radius={radius}
                 icon={<UserIcon />}
+                {...fp('user')}
               />
             </View>
-            <View style={st.col}>
+            {twoCol && <View style={st.colSpacer} />}
+            <View style={twoCol ? st.colHalf : st.colFull}>
               <Field
                 label="Password"
                 placeholder="••••••••"
                 value={form.password}
                 onChangeText={v => update('password', v)}
                 secure
-                focused={focused === 'pass'}
-                onFocus={() => setFocused('pass')}
-                onBlur={() => setFocused(null)}
-                editable={!isLoading}
-                inputHeight={inputH}
-                fontSize={inputFt}
-                labelSize={labelFt}
-                radius={radius}
                 icon={<LockIcon />}
+                {...fp('pass')}
               />
             </View>
           </View>
 
-          {/* Row 2: Family */}
-          <View style={st.row}>
-            <View style={st.col}>
+          <View style={{ height: spacerSm }} />
+
+          {/* ── Row 2: Email (full width) ── */}
+          <Field
+            label="Email Address"
+            placeholder="sajad@example.com"
+            value={form.email}
+            onChangeText={v => update('email', v)}
+            keyboardType="email-address"
+            icon={<MailIcon />}
+            {...fp('email')}
+          />
+
+          <View style={{ height: spacerSm }} />
+
+          {/* ── Row 3: First + Last Name ── */}
+          <View style={[st.row, twoCol && st.rowTwo]}>
+            <View style={twoCol ? st.colHalf : st.colFull}>
+              <Field
+                label="First Name"
+                placeholder="Sajadul"
+                value={form.firstName}
+                onChangeText={v => update('firstName', v)}
+                icon={<PersonIcon />}
+                {...fp('fname')}
+              />
+            </View>
+            {twoCol && <View style={st.colSpacer} />}
+            <View style={twoCol ? st.colHalf : st.colFull}>
+              <Field
+                label="Last Name"
+                placeholder="Islam"
+                value={form.lastName}
+                onChangeText={v => update('lastName', v)}
+                icon={<PersonIcon />}
+                {...fp('lname')}
+              />
+            </View>
+          </View>
+
+          <View style={{ height: spacerSm }} />
+
+          {/* ── Row 4: Father + Mother ── */}
+          <View style={[st.row, twoCol && st.rowTwo]}>
+            <View style={twoCol ? st.colHalf : st.colFull}>
               <Field
                 label="Father's Name"
-                placeholder="Md Sajadul Islam"
+                placeholder="Father's Name"
                 value={form.fatherName}
                 onChangeText={v => update('fatherName', v)}
-                focused={focused === 'father'}
-                onFocus={() => setFocused('father')}
-                onBlur={() => setFocused(null)}
-                editable={!isLoading}
-                inputHeight={inputH}
-                fontSize={inputFt}
-                labelSize={labelFt}
-                radius={radius}
                 icon={<PersonIcon />}
+                {...fp('father')}
               />
             </View>
-            <View style={st.col}>
+            {twoCol && <View style={st.colSpacer} />}
+            <View style={twoCol ? st.colHalf : st.colFull}>
               <Field
                 label="Mother's Name"
-                placeholder="Full Name"
+                placeholder="Mother's Name"
                 value={form.motherName}
                 onChangeText={v => update('motherName', v)}
-                focused={focused === 'mother'}
-                onFocus={() => setFocused('mother')}
-                onBlur={() => setFocused(null)}
-                editable={!isLoading}
-                inputHeight={inputH}
-                fontSize={inputFt}
-                labelSize={labelFt}
-                radius={radius}
                 icon={<PersonIcon />}
+                {...fp('mother')}
               />
             </View>
           </View>
 
-          {/* Row 3: Contact & ID */}
-          <View style={st.row}>
-            <View style={st.col}>
+          <View style={{ height: spacerSm }} />
+
+          {/* ── Row 5: Phone + Join Date ── */}
+          <View style={[st.row, twoCol && st.rowTwo]}>
+            <View style={twoCol ? st.colHalf : st.colFull}>
               <Field
                 label="Phone"
                 placeholder="+65 0000 0000"
                 value={form.phone}
                 onChangeText={v => update('phone', v)}
                 keyboardType="phone-pad"
-                focused={focused === 'phone'}
-                onFocus={() => setFocused('phone')}
-                onBlur={() => setFocused(null)}
-                editable={!isLoading}
-                inputHeight={inputH}
-                fontSize={inputFt}
-                labelSize={labelFt}
-                radius={radius}
                 icon={<UserIcon />}
+                {...fp('phone')}
               />
             </View>
-            <View style={st.col}>
+            {twoCol && <View style={st.colSpacer} />}
+            <View style={twoCol ? st.colHalf : st.colFull}>
               <Field
                 label="Join Date"
                 placeholder="YYYY-MM-DD"
                 value={form.joinDate}
                 onChangeText={v => update('joinDate', v)}
-                focused={focused === 'join'}
-                onFocus={() => setFocused('join')}
-                onBlur={() => setFocused(null)}
-                editable={!isLoading}
-                inputHeight={inputH}
-                fontSize={inputFt}
-                labelSize={labelFt}
-                radius={radius}
                 icon={<BuildingIcon />}
+                {...fp('join')}
               />
             </View>
           </View>
 
-          {/* Row 4: Prof (Grouped) */}
-          <View style={st.row}>
-            <View style={st.col}>
+          <View style={{ height: spacerSm }} />
+
+          {/* ── Row 6: Department + Designation ── */}
+          <View style={[st.row, twoCol && st.rowTwo]}>
+            <View style={[twoCol ? st.colHalf : st.colFull, { zIndex: 20 }]}>
               <Select
                 label="Department"
                 placeholder="Select Dept"
@@ -248,11 +320,12 @@ export default function RegisterForm() {
                 inputHeight={inputH}
                 fontSize={inputFt}
                 labelSize={labelFt}
-                radius={radius}
+                radius={cardRadius}
                 icon={<BuildingIcon />}
               />
             </View>
-            <View style={st.col}>
+            {twoCol && <View style={st.colSpacer} />}
+            <View style={[twoCol ? st.colHalf : st.colFull, { zIndex: 19 }]}>
               <Select
                 label="Designation"
                 placeholder="Select Title"
@@ -262,53 +335,56 @@ export default function RegisterForm() {
                 inputHeight={inputH}
                 fontSize={inputFt}
                 labelSize={labelFt}
-                radius={radius}
+                radius={cardRadius}
                 icon={<BuildingIcon />}
               />
             </View>
           </View>
 
-          {/* Row 5: Address (Full Width) */}
+          <View style={{ height: spacerSm }} />
+
+          {/* ── Row 7: Address (full width) ── */}
           <Field
             label="Home Address"
             placeholder="House, Street, City"
             value={form.address}
             onChangeText={v => update('address', v)}
-            focused={focused === 'addr'}
-            onFocus={() => setFocused('addr')}
-            onBlur={() => setFocused(null)}
-            editable={!isLoading}
-            inputHeight={inputH}
-            fontSize={inputFt}
-            labelSize={labelFt}
-            radius={radius}
             icon={<UserIcon />}
+            {...fp('addr')}
           />
 
-          <View style={{ height: 2 }} />
+          <View style={{ height: spacerMd }} />
 
           <AuthButton
             onPress={handleSubmit}
             title="Submit Access Request"
             isLoading={isLoading}
-            loadingTitle="Processing..."
+            loadingTitle="Sending Code..."
             height={btnH}
-            radius={radius}
+            radius={cardRadius}
             fontSize={inputFt}
           />
 
-          <View style={{ height: 6 }} />
+          <View style={{ height: spacerMd }} />
           <TrustStrip fontSize={labelFt} />
 
           <View style={st.footerRow}>
-            <Text style={[st.footerText, { fontSize: inputFt - 2 }]}>Already a member? </Text>
-            <TouchableOpacity onPress={() => router.push('/(auth)/login')} activeOpacity={0.7}>
-              <Text style={[st.footerLink, { fontSize: inputFt - 2 }]}>Sign In →</Text>
+            <Text style={[st.footerText, { fontSize: inputFt - 1 }]}>
+              Already a member?{' '}
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/(auth)/login')}
+              activeOpacity={0.7}
+            >
+              <Text style={[st.footerLink, { fontSize: inputFt - 1 }]}>
+                Sign In →
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <VersionChip fontSize={r(8, 9, 9, 10)} />
-
+          <View style={{ height: spacerSm }} />
+          <VersionChip fontSize={fontScale(9)} />
+          <View style={{ height: spacerMd }} />
         </Animated.View>
       </ScrollView>
     </AuthLayout>
@@ -316,14 +392,67 @@ export default function RegisterForm() {
 }
 
 const st = StyleSheet.create({
-  scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  inner: { width: '100%', alignSelf: 'center', maxWidth: 480 },
-  header: { alignItems: 'center', marginBottom: 12 },
-  title: { fontFamily: F.serifLight, color: C.white, letterSpacing: -0.5, marginBottom: 2 },
-  subtitle: { fontFamily: F.sans, color: C.muted, textAlign: 'center' },
-  row: { flexDirection: 'row', gap: 12, marginBottom: 4 },
-  col: { flex: 1 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  footerText: { fontFamily: F.sans, color: C.muted },
-  footerLink: { fontFamily: F.sansBold, color: C.gold },
+  // Scroll: grow to fill, center content
+  scroll: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Inner card: full width up to 640
+  inner: {
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 560,
+  },
+  // Header block
+  header: {
+    alignItems: 'center',
+  },
+  title: {
+    fontFamily: F.serifLight,
+    color: C.white,
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontFamily: F.sans,
+    color: C.muted,
+    textAlign: 'center',
+    opacity: 0.8,
+  },
+  // Row containers
+  row: {
+    flexDirection: 'column',
+    zIndex: 1,
+  },
+  rowTwo: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  // Column sizing
+  colFull: {
+    width: '100%',
+  },
+  colHalf: {
+    flex: 1,
+    minWidth: 0,
+  },
+  // Spacer between two columns (replaces gap)
+  colSpacer: {
+    width: 12,
+    flexShrink: 0,
+  },
+  // Footer
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerText: {
+    fontFamily: F.sans,
+    color: C.muted,
+  },
+  footerLink: {
+    fontFamily: F.sansBold,
+    color: C.gold,
+  },
 });

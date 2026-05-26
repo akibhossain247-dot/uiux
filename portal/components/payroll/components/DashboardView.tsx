@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
-import { EMPLOYEES, MOCK_ATTENDANCE, CHART_TREND, DEPT_COSTING } from '../api/mockData';
+import { EMPLOYEES, MOCK_ATTENDANCE, CHART_TREND, DEPT_COSTING, MOCK_ALLOWANCES, MOCK_LOAN_MAP } from '../api/mockData';
 import { fmtK } from '../utils/calculations';
 import { DataCard, StatusBadge } from './ui/SharedComponents';
 import {
@@ -24,17 +24,21 @@ const calculatePayrollMetrics = (employees: typeof EMPLOYEES, attendance: typeof
   const designationBreakdown: Record<string, { gross: number; headcount: number }> = {};
 
   employees.forEach(emp => {
-    const att = attendance[emp.id] || { otNormalHours: 0, otHolidayHours: 0 };
+    const att = attendance[emp.id] || { otNormalHours: 0, otPublicHours: 0 };
     const otNormalPay = att.otNormalHours * (emp.rates.normalRate * 1.5);
-    const otHolidayPay = att.otHolidayHours * (emp.rates.normalRate * 2);
+    const otHolidayPay = (att.otPublicHours || 0) * (emp.rates.normalRate * 2);
     const otTotal = otNormalPay + otHolidayPay;
-    const allowances = 300 + (emp.allowances?.housing || 0) + (emp.allowances?.transport || 0) + (emp.allowances?.meal || 0);
+    
+    const empAllowance = MOCK_ALLOWANCES[emp.id] || { monthlyAllowance: 0, transportAllowance: 0, mealAllowance: 0 };
+    const allowances = 300 + empAllowance.monthlyAllowance + empAllowance.transportAllowance + empAllowance.mealAllowance;
     const gross = emp.baseSalary + otTotal + allowances;
 
     const cpfEmployee = Math.min(gross * 0.2, 1200);
     const cpfEmployer = Math.min(gross * 0.17, 1020);
     const sdl = Math.min(gross * 0.25, 125);
-    const deductions = (emp.loanDeduction || 0) + (emp.otherDeductions || 0);
+    
+    const empLoan = MOCK_LOAN_MAP[emp.id] || { loanDeduction: 0, advanceRecovery: 0 };
+    const deductions = empLoan.loanDeduction + empLoan.advanceRecovery;
     const net = gross - cpfEmployee - sdl - deductions;
 
     totalGross += gross;
@@ -47,13 +51,13 @@ const calculatePayrollMetrics = (employees: typeof EMPLOYEES, attendance: typeof
     totalDeductions += deductions;
 
     // Department breakdown
-    if (!deptBreakdown[emp.department]) {
-      deptBreakdown[emp.department] = { gross: 0, net: 0, cpf: 0, headcount: 0 };
+    if (!deptBreakdown[emp.dept]) {
+      deptBreakdown[emp.dept] = { gross: 0, net: 0, cpf: 0, headcount: 0 };
     }
-    deptBreakdown[emp.department].gross += gross;
-    deptBreakdown[emp.department].net += net;
-    deptBreakdown[emp.department].cpf += cpfEmployee;
-    deptBreakdown[emp.department].headcount += 1;
+    deptBreakdown[emp.dept].gross += gross;
+    deptBreakdown[emp.dept].net += net;
+    deptBreakdown[emp.dept].cpf += cpfEmployee;
+    deptBreakdown[emp.dept].headcount += 1;
 
     // Designation breakdown
     if (!designationBreakdown[emp.role]) {

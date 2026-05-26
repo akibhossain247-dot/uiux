@@ -14,16 +14,10 @@ import {
   View,
 } from 'react-native';
 import { usePortalStore } from '@portal/context/PortalState';
-import { usePortalTheme } from '@portal/context/theme';
+import { usePortalTheme, hexToRgba } from '@portal/context/theme';
 import PortalSidebarWrapper from '@portal/components/sidebar/PortalSidebarWrapper';
 import { findMenuItemById } from '@portal/components/ModuleRegistry';
-
-const BREAKPOINTS = {
-  phone: 600,
-  tablet: 768,
-  desktop: 1180,
-  wide: 1440,
-};
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 
 export default function PortalLayout({
   children,
@@ -34,24 +28,27 @@ export default function PortalLayout({
   activeItem?: string;
   onNavigate?: (id: string) => void;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, isPhone, isTablet, isDesktop, isWide, isXxxl, insets } = useBreakpoint();
   const activeTab = usePortalStore(s => s.activeTab);
   const isMobileMenuOpen = usePortalStore(s => s.isMobileMenuOpen);
   const setMobileMenuOpen = usePortalStore(s => s.setMobileMenuOpen);
   const isSidebarCollapsed = usePortalStore(s => s.isSidebarCollapsed);
   const sidebarWidthFromState = usePortalStore(s => s.sidebarWidth);
 
-  const { colors, animationsEnabled, sidebarTheme } = usePortalTheme();
+  const { colors, radiusSm, borderThickness, sidebarBgStyle } = usePortalTheme();
+  const state = usePortalStore();
 
-  const isPhone = width < BREAKPOINTS.phone;
-  const isDrawerMode = width < BREAKPOINTS.tablet;
-  const isRailMode = width >= BREAKPOINTS.tablet && width < BREAKPOINTS.desktop;
+  const isDrawerMode = width < BP.md;
+  const isRailMode = width >= BP.md && width < BP.lg;
+  const isUltraWideMode = isXxxl;
   const showPersistentSidebar = !isDrawerMode;
-  const drawerWidth = Math.min(294, Math.max(260, Math.round(width * 0.84)));
+  const drawerWidth = Math.min(280, width * 0.82);
   const collapsedForViewport = isSidebarCollapsed;
-  const sidebarWidth = collapsedForViewport ? 64 : Math.min(Math.max(sidebarWidthFromState || 272, 248), 302);
-  const headerHeight = isPhone ? 52 : isRailMode ? 56 : 60;
-  const contentPadding = isPhone ? 7 : isRailMode ? 10 : width >= BREAKPOINTS.wide ? 18 : 13;
+  const sidebarWidth = collapsedForViewport ? 68 : isUltraWideMode ? Math.min(Math.max(sidebarWidthFromState || 280, 260), 320) : Math.min(Math.max(sidebarWidthFromState || 260, 240), 280);
+  const headerHeight = (isPhone ? 48 : isRailMode ? 52 : isUltraWideMode ? 60 : 56) + (Platform.OS !== 'web' ? insets.top : 0);
+  
+  // Refined content padding for premium layout feel
+  const contentPadding = isPhone ? 8 : isTablet ? 12 : isUltraWideMode ? 24 : 16;
 
   const sidebarSlide = useRef(new Animated.Value(-drawerWidth)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
@@ -60,17 +57,17 @@ export default function PortalLayout({
     Animated.parallel([
       Animated.timing(sidebarSlide, {
         toValue: isMobileMenuOpen ? 0 : -drawerWidth,
-        duration: animationsEnabled ? 280 : 0,
-        easing: Easing.out(Easing.cubic),
+        duration: state.animationsEnabled ? 300 : 0,
+        easing: Easing.bezier(0.4, 0, 0.2, 1),
         useNativeDriver: true,
       }),
       Animated.timing(overlayOpacity, {
         toValue: isMobileMenuOpen ? 1 : 0,
-        duration: animationsEnabled ? 220 : 0,
+        duration: state.animationsEnabled ? 250 : 0,
         useNativeDriver: true,
       }),
     ]).start();
-  }, [animationsEnabled, drawerWidth, overlayOpacity, sidebarSlide, isMobileMenuOpen]);
+  }, [state.animationsEnabled, drawerWidth, isMobileMenuOpen]);
 
   const closeDrawer = () => setMobileMenuOpen(false);
 
@@ -86,18 +83,19 @@ export default function PortalLayout({
       styles.contentContainer,
       {
         paddingHorizontal: contentPadding,
-        paddingTop: isPhone ? 7 : 10,
-        paddingBottom: isPhone ? 12 : 20,
+        paddingTop: isPhone ? 8 : 12,
+        paddingBottom: (isPhone ? 16 : 24) + (Platform.OS !== 'web' ? insets.bottom : 0),
         minHeight: Math.max(0, height - headerHeight),
+        maxWidth: isUltraWideMode ? 1920 : 1400,
       },
     ],
-    [contentPadding, headerHeight, height, isPhone],
+    [contentPadding, headerHeight, height, isPhone, insets.bottom, isUltraWideMode],
   );
+
+  const sidebarBg = sidebarBgStyle === 'glass' ? colors.bgGlass : colors.bgAlt || colors.bg;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={[styles.backdrop, { backgroundColor: colors.bg }]} />
-
       <View style={styles.appShell}>
         {showPersistentSidebar && (
           <View
@@ -106,10 +104,18 @@ export default function PortalLayout({
               {
                 width: sidebarWidth,
                 height,
-                borderRightColor: sidebarTheme === 'premium' ? colors.borderActive : colors.border,
+                borderRightColor: colors.border,
+                borderRightWidth: borderThickness,
+                backgroundColor: sidebarBg,
               },
             ]}
           >
+            {sidebarBgStyle === 'mesh' && (
+              <LinearGradient
+                colors={['rgba(201,162,39,0.04)', 'transparent', 'rgba(37,99,235,0.02)']}
+                style={StyleSheet.absoluteFill}
+              />
+            )}
             <PortalSidebarWrapper
               collapsed={collapsedForViewport}
               activeMenuId={activeItem || activeTab}
@@ -127,7 +133,7 @@ export default function PortalLayout({
                   opacity: overlayOpacity,
                   width,
                   height,
-                  backgroundColor: 'rgba(0,0,0,0.56)',
+                  backgroundColor: 'rgba(0,0,0,0.5)',
                 },
               ]}
             >
@@ -141,6 +147,9 @@ export default function PortalLayout({
                   height,
                   transform: [{ translateX: sidebarSlide }],
                   borderRightColor: colors.borderActive,
+                  backgroundColor: colors.bgCard,
+                  paddingTop: Platform.OS !== 'web' ? insets.top : 0,
+                  paddingBottom: Platform.OS !== 'web' ? insets.bottom : 0,
                 },
               ]}
             >
@@ -157,8 +166,11 @@ export default function PortalLayout({
           <PortalHeader
             height={headerHeight}
             isPhone={isPhone}
+            isTablet={isTablet}
             isDrawerMode={isDrawerMode}
             isRailMode={isRailMode}
+            isXxxl={isXxxl}
+            isUltraWideMode={isUltraWideMode}
             activeMenuId={activeItem || activeTab}
           />
           <ScrollView
@@ -166,6 +178,9 @@ export default function PortalLayout({
             contentContainerStyle={contentStyle}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            bounces={false}
+            scrollEventThrottle={16}
+            decelerationRate="normal"
           >
             {children}
           </ScrollView>
@@ -178,14 +193,20 @@ export default function PortalLayout({
 function PortalHeader({
   height,
   isPhone,
+  isTablet,
   isDrawerMode,
   isRailMode,
+  isXxxl,
+  isUltraWideMode,
   activeMenuId,
 }: {
   height: number;
   isPhone: boolean;
+  isTablet: boolean;
   isDrawerMode: boolean;
   isRailMode: boolean;
+  isXxxl: boolean;
+  isUltraWideMode: boolean;
   activeMenuId: string;
 }) {
   const user = usePortalStore(s => s.user);
@@ -195,17 +216,21 @@ function PortalHeader({
   const setOverlay = usePortalStore(s => s.setOverlay);
   const isUserDropOpen = usePortalStore(s => s.isUserDropOpen);
 
-  const { colors, radiusSm, typography, topHeaderTheme, shadows, isDark } = usePortalTheme();
-  const isGlass = topHeaderTheme === 'glass';
+  const { colors, radiusSm, typography, shadows, isDark, headerStyle, borderThickness } = usePortalTheme();
+  const { isXs, insets } = useBreakpoint();
+  const state = usePortalStore();
+  
+  const isGlass = state.topHeaderTheme === 'glass';
   const userName = user?.name || 'Administrator';
   const { item: activeItem, module: activeModule } = findMenuItemById(activeMenuId);
   const pageTitle = activeItem?.label || 'Dashboard';
   const moduleTitle = activeModule?.moduleTitle || 'Enterprise Portal';
   const role = user?.role || 'Super Admin';
+
+  const headerBg = isDark ? colors.bgCard : '#FFFFFF';
   const gradientColors = isDark
     ? (['rgba(12,19,34,0.97)', 'rgba(18,32,56,0.92)', 'rgba(8,13,24,0.97)'] as const)
     : (['rgba(255,255,255,0.99)', 'rgba(250,247,240,0.96)', 'rgba(255,255,255,0.99)'] as const);
-  const badgeBackground = isDark ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.025)';
 
   const handleMenuPress = () => {
     if (isDrawerMode) {
@@ -215,381 +240,160 @@ function PortalHeader({
     toggleSidebar();
   };
 
-  return (
-    <LinearGradient
-      colors={gradientColors}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[
-        styles.header,
-        {
-          height,
-          paddingHorizontal: isPhone ? 7 : 11,
-          borderBottomColor: isGlass ? colors.borderActive : colors.border,
-          backgroundColor: isGlass ? colors.bgGlass : colors.bgCard2,
-        },
-        !isPhone && shadows.sm,
-        isGlass && styles.webGlass,
-      ]}
-    >
-      <View style={[styles.headerGlow, { backgroundColor: colors.goldGlow }]} />
-      <View style={[styles.headerTopLine, { backgroundColor: colors.borderActive }]} />
-      <View style={[styles.headerBottomLine, { backgroundColor: colors.goldGlow }]} />
-      <View style={styles.headerLeft}>
-        <TouchableOpacity
-          activeOpacity={0.86}
-          style={[
-            styles.iconButton,
-            { backgroundColor: colors.bgHover, borderColor: colors.borderBright, borderRadius: radiusSm },
-          ]}
-          onPress={handleMenuPress}
-        >
-          <MaterialCommunityIcons
-            name={isDrawerMode || isSidebarCollapsed ? 'menu' : 'menu-open'}
-            size={18}
-            color={colors.gold}
-          />
-        </TouchableOpacity>
+  const showGradient = headerStyle === 'gradient';
+  const showAccent = headerStyle !== 'minimal';
+  const isUltraWideHeader = isXxxl && headerStyle !== 'minimal';
 
-        <View style={[styles.headerTitleBlock, { maxWidth: isPhone ? 190 : isRailMode ? 230 : 330 }]}>
-          {!isPhone && (
-            <Text style={[styles.headerKicker, { color: colors.gold, fontFamily: typography.fontMono }]} numberOfLines={1}>
-              {moduleTitle.toUpperCase()}
-            </Text>
-          )}
-          <View style={styles.headerTitleRow}>
-            <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-              {pageTitle}
-            </Text>
+  return (
+    <View style={[
+      styles.header,
+      {
+        height,
+        backgroundColor: isGlass ? colors.bgGlass : colors.bgCard2,
+        borderBottomColor: isGlass ? colors.borderActive : colors.border,
+        borderBottomWidth: borderThickness,
+      },
+      !isPhone && shadows.sm,
+      isGlass && styles.webGlass,
+    ]}>
+      {showGradient && (
+        <LinearGradient
+          colors={gradientColors}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      
+      {/* Premium accent lines */}
+      {showAccent && (
+        <>
+          <View style={[styles.headerTopLine, { backgroundColor: colors.borderActive, opacity: 0.8 }]} />
+          <View style={[styles.headerBottomLine, { backgroundColor: colors.goldGlow, opacity: 0.55 }]} />
+        </>
+      )}
+      
+      <View style={[
+        styles.headerInner,
+        {
+          paddingTop: Platform.OS !== 'web' ? insets.top : 0,
+          paddingHorizontal: isPhone ? 8 : isRailMode ? 10 : isUltraWideMode ? 24 : 12,
+        }
+      ]}>
+        <View style={styles.headerLeft}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={[
+              styles.iconButton,
+              { backgroundColor: colors.bgHover, borderRadius: radiusSm },
+            ]}
+            onPress={handleMenuPress}
+          >
+            <MaterialCommunityIcons
+              name={isDrawerMode || isSidebarCollapsed ? 'menu' : 'menu-open'}
+              size={20}
+              color={colors.gold}
+            />
+          </TouchableOpacity>
+
+          <View style={[styles.headerTitleBlock, { marginLeft: 10 }]}>
             {!isPhone && (
-              <View style={[styles.tierPill, { backgroundColor: badgeBackground, borderColor: colors.borderActive }]}>
-                <Text style={[styles.tierPillText, { color: colors.gold, fontFamily: typography.fontMono }]}>PRO</Text>
-              </View>
+              <Text style={[styles.headerKicker, { color: colors.gold, fontFamily: typography.fontMono }]} numberOfLines={1}>
+                {moduleTitle}
+              </Text>
             )}
+            <View style={styles.headerTitleRow}>
+              <Text style={[styles.headerTitle, { color: colors.textPrimary, fontSize: isXs ? 15 : isXxxl ? 21 : 17, fontWeight: '800' }]} numberOfLines={1}>
+                {pageTitle}
+              </Text>
+              {!isPhone && (
+                <View style={[styles.tierPill, { backgroundColor: `${colors.gold}15`, borderColor: `${colors.gold}30` }]}>
+                  <Text style={[styles.tierPillText, { color: colors.gold }]}>PRO</Text>
+                </View>
+              )}
+            </View>
           </View>
         </View>
 
-        {!isPhone && !isRailMode && (
-          <View
-            style={[
-              styles.headerSearch,
-              {
-                width: 292,
-                backgroundColor: colors.bgHover,
-                borderColor: colors.borderBright,
-                borderRadius: radiusSm,
-              },
-            ]}
-          >
-            <MaterialCommunityIcons name="magnify" size={16} color={colors.gold} />
-            <TextInput
-              style={[styles.searchInput, { color: colors.textPrimary }]}
-              placeholder="Search people, modules, reports"
-              placeholderTextColor={colors.textMuted}
-            />
-          </View>
-        )}
-      </View>
-
-      <View style={styles.headerRight}>
-        {!isPhone && !isRailMode && (
-          <View style={styles.compactMetrics}>
-            <View style={[styles.metricPill, { backgroundColor: badgeBackground, borderColor: colors.border }]}>
-              <Text style={[styles.metricPillText, { color: colors.sapphire, fontFamily: typography.fontMono }]}>24MS</Text>
-            </View>
-            <View style={[styles.metricPill, { backgroundColor: badgeBackground, borderColor: colors.border }]}>
-              <Text style={[styles.metricPillText, { color: colors.gold, fontFamily: typography.fontMono }]}>SYNC</Text>
-            </View>
-          </View>
-        )}
-
-        {!isPhone && (
-          <View style={[styles.opsPill, { backgroundColor: `${colors.emerald}12`, borderColor: `${colors.emerald}35` }]}>
-            <View style={[styles.opsDot, { backgroundColor: colors.emerald }]} />
-            <Text style={[styles.opsText, { color: colors.emerald, fontFamily: typography.fontMono }]}>ONLINE</Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          activeOpacity={0.86}
-          style={[styles.iconButton, { backgroundColor: colors.bgHover, borderColor: colors.borderBright, borderRadius: radiusSm }]}
-          onPress={() => setOverlay('isThemePanelOpen', true)}
-        >
-          <MaterialCommunityIcons name="palette-outline" size={17} color={colors.gold} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.86}
-          style={[styles.iconButton, { backgroundColor: colors.bgHover, borderColor: colors.borderBright, borderRadius: radiusSm }]}
-          onPress={() => setOverlay('isNotifOpen', true)}
-        >
-          <MaterialCommunityIcons name="bell-outline" size={17} color={colors.textSecondary} />
-          <View style={[styles.notifDot, { backgroundColor: colors.ruby, borderColor: colors.bgCard2 }]} />
-        </TouchableOpacity>
-
-        {!isPhone && (
+        <View style={styles.headerRight}>
           <TouchableOpacity
-            activeOpacity={0.86}
-            onPress={() => setOverlay('isUserDropOpen', !isUserDropOpen)}
-            style={[
-              styles.userProfileBtn,
-              {
-                backgroundColor: colors.bgHover,
-                borderColor: colors.borderBright,
-                borderRadius: radiusSm,
-                ...shadows.sm,
-              },
-            ]}
+            activeOpacity={0.7}
+            style={[styles.iconButton, { backgroundColor: colors.bgHover, borderRadius: radiusSm }]}
+            onPress={() => setOverlay('isThemePanelOpen', true)}
           >
-            <LinearGradient
-              colors={[colors.goldLt, colors.gold, colors.goldDk] as const}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.avatarBox, { borderRadius: Math.max(8, radiusSm - 2) }]}
-            >
-              <Text style={styles.avatarText}>{userName.charAt(0).toUpperCase()}</Text>
-            </LinearGradient>
-            {!isRailMode && (
-              <View style={styles.userInfoCol}>
-                <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>
-                  {userName}
-                </Text>
-                <Text style={[styles.userRole, { color: colors.gold, fontFamily: typography.fontMono }]} numberOfLines={1}>
-                  {role}
-                </Text>
-              </View>
-            )}
-            <MaterialCommunityIcons name="chevron-down" size={16} color={colors.textMuted} />
+            <MaterialCommunityIcons name="palette-outline" size={18} color={colors.gold} />
           </TouchableOpacity>
-        )}
+
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={[styles.iconButton, { backgroundColor: colors.bgHover, borderRadius: radiusSm }]}
+            onPress={() => setOverlay('isNotifOpen', true)}
+          >
+            <MaterialCommunityIcons name="bell-outline" size={18} color={colors.textSecondary} />
+            <View style={[styles.notifDot, { backgroundColor: colors.ruby, borderColor: headerBg }]} />
+          </TouchableOpacity>
+
+          {!isPhone && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setOverlay('isUserDropOpen', !isUserDropOpen)}
+              style={[
+                styles.userProfileBtn,
+                {
+                  backgroundColor: colors.bgHover,
+                  borderRadius: radiusSm,
+                },
+              ]}
+            >
+              <View style={[styles.avatarBox, { backgroundColor: colors.gold, borderRadius: radiusSm - 2 }]}>
+                <Text style={styles.avatarText}>{userName.charAt(0).toUpperCase()}</Text>
+              </View>
+              {!isRailMode && (
+                <View style={styles.userInfoCol}>
+                  <Text style={[styles.userName, { color: colors.textPrimary, fontWeight: '700' }]} numberOfLines={1}>
+                    {userName}
+                  </Text>
+                  <Text style={[styles.userRole, { color: colors.textMuted }]} numberOfLines={1}>
+                    {role}
+                  </Text>
+                </View>
+              )}
+              <MaterialCommunityIcons name="chevron-down" size={14} color={colors.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  appShell: {
-    flex: 1,
-    zIndex: 1,
-    flexDirection: 'row',
-  },
-  desktopSidebar: {
-    borderRightWidth: 1,
-  },
-  mainWrap: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    zIndex: 100,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  headerGlow: {
-    position: 'absolute',
-    left: 54,
-    top: -42,
-    width: 240,
-    height: 86,
-    borderRadius: 999,
-    opacity: 0.78,
-  },
-  headerTopLine: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1,
-    opacity: 0.8,
-  },
-  headerBottomLine: {
-    position: 'absolute',
-    bottom: 0,
-    left: 14,
-    right: 14,
-    height: 1,
-    opacity: 0.55,
-  },
-  webGlass: Platform.OS === 'web'
-    ? ({
-      backdropFilter: 'blur(14px)',
-    } as any)
-    : {},
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-    minWidth: 0,
-  },
-  iconButton: {
-    width: 34,
-    height: 34,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  headerTitleBlock: {
-    minWidth: 0,
-  },
-  headerKicker: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minWidth: 0,
-  },
-  headerTitle: {
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  tierPill: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  tierPillText: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  headerSearch: {
-    height: 34,
-    borderWidth: 1,
-    paddingHorizontal: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    maxWidth: '100%',
-    gap: 6,
-  },
-  searchInput: {
-    flex: 1,
-    height: '100%',
-    padding: 0,
-    fontSize: 12,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginLeft: 6,
-  },
-  compactMetrics: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metricPill: {
-    height: 28,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  metricPillText: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  opsPill: {
-    height: 28,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  opsDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  opsText: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 7,
-    right: 7,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    borderWidth: 1.5,
-  },
-  userProfileBtn: {
-    minHeight: 34,
-    borderWidth: 1,
-    padding: 2,
-    paddingRight: 5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: 196,
-  },
-  avatarBox: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    color: '#07101F',
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  userInfoCol: {
-    minWidth: 0,
-  },
-  userName: {
-    fontSize: 11,
-    fontWeight: '900',
-    maxWidth: 112,
-  },
-  userRole: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
-  },
-  contentScroll: {
-    flex: 1,
-  },
-  contentContainer: {
-    width: '100%',
-  },
-  overlay: {
-    position: 'absolute',
-    zIndex: 1000,
-  },
-  mobileSidebar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    zIndex: 1001,
-    borderRightWidth: 1,
-  },
+  container: { flex: 1 },
+  appShell: { flex: 1, flexDirection: 'row' },
+  desktopSidebar: { zIndex: 10, position: 'relative', overflow: 'hidden' },
+  mainWrap: { flex: 1, overflow: 'hidden' },
+  header: { zIndex: 100, overflow: 'hidden', position: 'relative' },
+  headerInner: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerTopLine: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
+  headerBottomLine: { position: 'absolute', bottom: 0, left: 14, right: 14, height: 1 },
+  webGlass: Platform.OS === 'web' ? ({ backdropFilter: 'blur(12px)' } as any) : {},
+  headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  iconButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  headerTitleBlock: { minWidth: 0 },
+  headerKicker: { fontSize: 9, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 1 },
+  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerTitle: { letterSpacing: -0.2 },
+  tierPill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+  tierPillText: { fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notifDot: { position: 'absolute', top: 8, right: 8, width: 7, height: 7, borderRadius: 4, borderWidth: 1.5 },
+  userProfileBtn: { height: 34, paddingLeft: 4, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  avatarBox: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#07101F', fontSize: 12, fontWeight: '900' },
+  userInfoCol: { minWidth: 0 },
+  userName: { fontSize: 11, lineHeight: 13 },
+  userRole: { fontSize: 9, fontWeight: '600', textTransform: 'uppercase' },
+  contentScroll: { flex: 1 },
+  contentContainer: { width: '100%', alignSelf: 'center', maxWidth: 1400 },
+  overlay: { position: 'absolute', zIndex: 1000 },
+  mobileSidebar: { position: 'absolute', left: 0, top: 0, zIndex: 1001, borderRightWidth: 1 },
 });

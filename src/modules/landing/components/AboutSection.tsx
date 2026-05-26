@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
   storyStat: {
     alignItems: 'center',
     flex: 1,
-    gap: '8%',
+    gap: 6,
   },
   storyStatNum: {
     fontFamily: serif,

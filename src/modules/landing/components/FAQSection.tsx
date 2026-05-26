@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Dimensions, Platform } from 'react-native';
-
-const { width } = Dimensions.get('window');
-const isMobile = width < 768;
+import { View, Text, TouchableOpacity, StyleSheet, Animated, useWindowDimensions, Platform } from 'react-native';
+import { useResponsive } from '@/shared/hooks/useResponsive';
 
 const colors = {
   gold: '#C9A227',
@@ -48,7 +46,11 @@ const faqs = [
  * - No padding/margin/gap (using absolute/flex positioning)
  */
 export default function PremiumFAQSection() {
+  const responsive = useResponsive();
+  const { isMobile, margin } = responsive;
+
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [heights, setHeights] = useState<Record<number, number>>({});
   const animatedValues = useRef(faqs.map(() => new Animated.Value(0))).current;
   const rotateAnims = useRef(faqs.map(() => new Animated.Value(0))).current;
   const glowAnims = useRef(faqs.map(() => new Animated.Value(0))).current;
@@ -99,11 +101,11 @@ export default function PremiumFAQSection() {
       {/* Content Wrapper */}
       <View style={styles.contentWrapper}>
         {/* Section Header */}
-        <View style={styles.headerSection}>
+        <View style={[styles.headerSection, { marginTop: isMobile ? 40 : 64, marginBottom: isMobile ? 32 : 48 }]}>
           <View style={styles.headerBadge}>
             <Text style={styles.badgeText}>FAQ</Text>
           </View>
-          <Text style={styles.headerTitle}>
+          <Text style={[styles.headerTitle, { fontSize: isMobile ? 30 : 44 }]}>
             Common<Text style={styles.goldText}> Questions</Text>
           </Text>
           <Text style={styles.headerSubtitle}>
@@ -113,12 +115,12 @@ export default function PremiumFAQSection() {
         </View>
 
         {/* FAQ List */}
-        <View style={styles.faqContainer}>
+        <View style={[styles.faqContainer, { paddingHorizontal: margin }]}>
           {faqs.map((faq, index) => {
             const isOpen = openIndex === index;
             const expandHeight = animatedValues[index].interpolate({
               inputRange: [0, 1],
-              outputRange: [0, 120],
+              outputRange: [0, heights[index] || 120],
             });
             const rotate = rotateAnims[index].interpolate({
               inputRange: [0, 1],
@@ -161,7 +163,7 @@ export default function PremiumFAQSection() {
                   </View>
 
                   {/* Question Row */}
-                  <View style={styles.questionRow}>
+                  <View style={[styles.questionRow, { paddingVertical: isMobile ? 14 : 20, paddingHorizontal: isMobile ? 16 : 24, paddingLeft: isMobile ? 24 : 32 }]}>
                     <View style={styles.questionNumber}>
                       <Text style={styles.numberText}>
                         {String(index + 1).padStart(2, '0')}
@@ -169,7 +171,8 @@ export default function PremiumFAQSection() {
                     </View>
                     <Text style={[
                       styles.questionText,
-                      isOpen && styles.questionTextOpen
+                      isOpen && styles.questionTextOpen,
+                      { fontSize: isMobile ? 14 : 15 }
                     ]}>
                       {faq.q}
                     </Text>
@@ -196,9 +199,17 @@ export default function PremiumFAQSection() {
                       opacity: animatedValues[index]
                     }
                   ]}>
-                    <View style={styles.answerInner}>
+                    <View 
+                      onLayout={(e) => {
+                        const { height } = e.nativeEvent.layout;
+                        if (height > 0) {
+                          setHeights(prev => ({ ...prev, [index]: height }));
+                        }
+                      }}
+                      style={[styles.answerInner, { paddingHorizontal: isMobile ? 16 : 24, paddingBottom: isMobile ? 16 : 24, paddingLeft: isMobile ? 24 : 32 }]}
+                    >
                       <View style={styles.answerDivider} />
-                      <Text style={styles.answerText}>{faq.a}</Text>
+                      <Text style={[styles.answerText, { fontSize: isMobile ? 13 : 14 }]}>{faq.a}</Text>
                       <View style={styles.answerMeta}>
                         <View style={styles.metaBadge}>
                           <Text style={styles.metaText}>S&P Group</Text>
@@ -219,7 +230,7 @@ export default function PremiumFAQSection() {
         </View>
 
         {/* Bottom CTA */}
-        <View style={styles.ctaSection}>
+        <View style={[styles.ctaSection, { marginTop: isMobile ? 40 : 60, marginBottom: isMobile ? 60 : 80 }]}>
           <Text style={styles.ctaText}>Still have questions?</Text>
           <TouchableOpacity style={styles.ctaButton}>
             <Text style={styles.ctaButtonText}>Contact Us</Text>
@@ -313,7 +324,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: isMobile ? 32 : 52,
+    fontSize: 44,
     fontWeight: '700',
     color: colors.white,
     marginBottom: 16,
@@ -336,7 +347,7 @@ const styles = StyleSheet.create({
 
   // FAQ Container
   faqContainer: {
-    paddingHorizontal: isMobile ? 16 : 0,
+    paddingHorizontal: 0,
   },
 
   // FAQ Item Wrapper

@@ -88,7 +88,7 @@ export default function LoginForm() {
     <AuthLayout>
       <StatusBar barStyle="light-content" />
       <ScrollView
-        contentContainerStyle={[root.scroll, { padding: pad }]}
+        contentContainerStyle={root.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

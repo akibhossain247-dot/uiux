@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
 import { usePortalStore } from '@portal/context/PortalState';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 
 /**
  * ═══════════════════════════════════════════════════════
@@ -31,6 +32,7 @@ const initialAssets = [
 export default function Warehouse() {
   const { colors, typography, radiusSm } = usePortalTheme();
   const { activeTab } = usePortalStore();
+  const { width, isPhone, isTablet, isDesktop } = useBreakpoint();
 
   const [assets, setAssets] = useState(initialAssets);
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
@@ -85,6 +87,7 @@ export default function Warehouse() {
 
 function AssetRegistration({ onSubmit }: any) {
   const { colors, radius, shadows } = usePortalTheme();
+  const { isPhone, isTablet, isDesktop } = useBreakpoint();
   
   const [name, setName] = useState('');
   const [loc, setLoc] = useState('');
@@ -97,10 +100,10 @@ function AssetRegistration({ onSubmit }: any) {
       <View style={[styles.panelHeader, { borderBottomColor: colors.border, paddingVertical: 16 }]}>
         <Text style={[styles.panelTitle, { color: colors.textPrimary, fontSize: 16 }]}>Asset Registration Form</Text>
       </View>
-      <ScrollView style={{ padding: 24 }}>
-        <View style={{ flexDirection: Platform.OS === 'web' && window.innerWidth > 768 ? 'row' : 'column', gap: 24 }}>
+      <ScrollView style={{ padding: isPhone ? 16 : 24 }}>
+        <View style={{ flexDirection: isPhone ? 'column' : 'row', gap: isPhone ? 16 : 24 }}>
           {/* Left Column */}
-          <View style={{ flex: 1, gap: 20 }}>
+          <View style={{ flex: 1, gap: isPhone ? 12 : 20 }}>
             <View>
               <Text style={[styles.label, { color: colors.textPrimary }]}>Equipment / Asset Name <Text style={{color:colors.ruby}}>*</Text></Text>
               <TextInput style={[styles.input, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.bg2 }]} value={name} onChangeText={setName} />

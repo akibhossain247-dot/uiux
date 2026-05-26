@@ -1,13 +1,18 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { apiClient } from '@/shared/api/apiClient';
+import { usePortalStore } from '@portal/context/PortalState';
 
 const AUTH_KEY = '@sp_portal_auth';
 
 interface AuthUser {
+  userId: number;
+  tenantId: number;
   username: string;
   name: string;
   role: string;
+  orgContext?: any;
 }
 
 interface AuthState {
@@ -23,7 +28,9 @@ interface AuthContextType {
   logout: () => void;
   register: (userData: any) => Promise<void>;
   resetPassword: (username: string) => Promise<void>;
-  verifyOTP: (code: string) => Promise<void>;
+  sendOtp: (email: string, type?: string) => Promise<void>;
+  verifyOTP: (email: string, code: string) => Promise<void>;
+  resendOtp: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -37,6 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const router = useRouter();
+  const portalStore = usePortalStore();
 
   // ── On mount: restore session from AsyncStorage ──────────────────────────
   useEffect(() => {
@@ -45,6 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const stored = await AsyncStorage.getItem(AUTH_KEY);
         if (stored) {
           const { user, token } = JSON.parse(stored);
+          await apiClient.setToken(token);
           setAuthState({ isAuthenticated: true, isLoading: false, user, token });
         } else {
           setAuthState(s => ({ ...s, isLoading: false }));
@@ -58,26 +67,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Login ────────────────────────────────────────────────────────────────
   const login = async (username: string, password: string) => {
-    await new Promise(resolve => setTimeout(resolve, 500));
+    try {
+      const response = await apiClient.post('/api/auth/login', {
+        username,
+        password,
+        deviceType: 'Mobile'
+      });
 
-    // Credentials match SP_Group_Portal.html: admin / 123
-    if (username.toLowerCase() === 'admin' && password === '123') {
-      const user: AuthUser = { username: 'admin', name: 'Administrator', role: 'Super Admin' };
-      const token = 'sp-mock-jwt-token';
+      const data = response.data;
+      const { accessToken, userId, tenantId, username: uname, fullName, roles, ...orgContext } = data;
 
-      await AsyncStorage.setItem(AUTH_KEY, JSON.stringify({ user, token }));
+      const user: AuthUser = { 
+        userId, 
+        tenantId, 
+        username: uname, 
+        name: fullName || uname, 
+        role: roles[0] || 'User',
+        orgContext
+      };
 
-      setAuthState({ isAuthenticated: true, isLoading: false, user, token });
+      await apiClient.setToken(accessToken);
+      await AsyncStorage.setItem(AUTH_KEY, JSON.stringify({ user, token: accessToken }));
+
+      setAuthState({ isAuthenticated: true, isLoading: false, user, token: accessToken });
+
+      // Fetch dynamic menu after successful login
+      await portalStore.fetchMenuModules(userId, tenantId, accessToken);
 
       // Navigate to portal dashboard
       router.replace('/(portal)/dashboard');
-    } else {
-      throw new Error('Invalid credentials');
+    } catch (error: any) {
+      console.error('Login failed:', error);
+      throw new Error(error.message || 'Login failed');
     }
   };
 
   // ── Logout ───────────────────────────────────────────────────────────────
   const logout = async () => {
+    try {
+      await apiClient.post('/api/auth/logout');
+    } catch (e) {
+      console.warn('Logout API failed');
+    }
+    await apiClient.clearToken();
     await AsyncStorage.removeItem(AUTH_KEY);
     setAuthState({ isAuthenticated: false, isLoading: false, user: null, token: null });
     router.replace('/login');
@@ -85,9 +117,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Register ─────────────────────────────────────────────────────────────
   const register = async (userData: any) => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    if (userData.email && userData.password) {
+    try {
+      await apiClient.post('/api/auth/register', userData);
       router.replace('/login');
+    } catch (error: any) {
+      console.error('Registration failed:', error);
+      throw new Error(error.message || 'Registration failed');
     }
   };
 
@@ -99,16 +134,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  // ── Send OTP ─────────────────────────────────────────────────────────────
+  const sendOtp = async (email: string, type: string = 'Registration') => {
+    try {
+      await apiClient.post('/api/auth/send-otp', { email, type });
+    } catch (error: any) {
+      console.error('Failed to send OTP:', error);
+      throw new Error(error.message || 'Failed to send verification code');
+    }
+  };
+
   // ── Verify OTP ───────────────────────────────────────────────────────────
-  const verifyOTP = async (code: string) => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    if (code.length === 6) {
-      router.replace('/(portal)/dashboard');
+  const verifyOTP = async (email: string, code: string) => {
+    try {
+      await apiClient.post('/api/auth/verify-otp', { email, code });
+    } catch (error: any) {
+      console.error('OTP Verification failed:', error);
+      throw new Error(error.message || 'Verification failed');
+    }
+  };
+
+  // ── Resend OTP ───────────────────────────────────────────────────────────
+  const resendOtp = async (email: string) => {
+    try {
+      await apiClient.post('/api/auth/resend-otp', { email });
+    } catch (error: any) {
+      console.error('Failed to resend OTP:', error);
+      throw new Error(error.message || 'Failed to resend code');
     }
   };
 
   return (
-    <AuthContext.Provider value={{ authState, login, logout, register, resetPassword, verifyOTP }}>
+    <AuthContext.Provider value={{ authState, login, logout, register, resetPassword, sendOtp, verifyOTP, resendOtp }}>
       {children}
     </AuthContext.Provider>
   );

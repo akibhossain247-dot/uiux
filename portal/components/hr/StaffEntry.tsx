@@ -1,5 +1,19 @@
-import { useState, useCallback, useMemo, ChangeEvent, CSSProperties } from "react";
+import React, { useState, useCallback, useMemo } from "react";
+import { 
+  View, 
+  Text, 
+  TextInput, 
+  TouchableOpacity, 
+  ScrollView, 
+  Modal, 
+  StyleSheet, 
+  KeyboardAvoidingView, 
+  Platform,
+  ActivityIndicator
+} from "react-native";
 import { usePortalTheme } from "../../context/theme";
+import { usePortalResponsive } from "../../hooks/usePortalResponsive";
+import { useCursorPagination } from "../../hooks/useCursorPagination";
 import { COUNTRIES, COUNTRY_OPTIONS, getCountryIdConfig, fmtCurrency } from "./countryData";
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
@@ -79,20 +93,16 @@ const SG_OT_CAP = 72;
 
 // ─── WIZARD STEP META ─────────────────────────────────────────────────────────
 const WIZARD_STEPS = [
-  { id: 1, label: "Personal Info", desc: "Name, contact & demographics", icon: "👤", accent: "#B8860B", accentBg: "#FFF8DC", accentRgb: "184,134,11" },
-  { id: 2, label: "Identity Docs", desc: "Passport, FIN & permits", icon: "🪪", accent: "#1A5FA8", accentBg: "#EBF3FF", accentRgb: "26,95,168" },
-  { id: 3, label: "Organisation", desc: "Company, dept & role", icon: "🏢", accent: "#6B3FA0", accentBg: "#F3EEFF", accentRgb: "107,63,160" },
-  { id: 4, label: "Pay Rate", desc: "Rates, hours & allowances", icon: "💰", accent: "#1A7A4A", accentBg: "#EDFAF3", accentRgb: "26,122,74" },
-  { id: 5, label: "Banking", desc: "Bank & account details", icon: "🏦", accent: "#0B7DA0", accentBg: "#E8F7FD", accentRgb: "11,125,160" },
-  { id: 6, label: "Emergency", desc: "Next-of-kin contact", icon: "🆘", accent: "#C0392B", accentBg: "#FEF2F2", accentRgb: "192,57,43" },
-  { id: 7, label: "Address", desc: "Present & permanent address", icon: "📍", accent: "#B7691A", accentBg: "#FFF7ED", accentRgb: "183,105,26" },
+  { id: 1, label: "Personal Info", desc: "Name & contact details", icon: "👤", accent: "#C9A227", accentBg: "rgba(201,162,39,0.15)" },
+  { id: 2, label: "Identity Docs", desc: "Passport, FIN & permits", icon: "🪪", accent: "#2563EB", accentBg: "rgba(37,99,235,0.15)" },
+  { id: 3, label: "Organisation", desc: "Company & role profile", icon: "🏢", accent: "#7C3AED", accentBg: "rgba(124,58,237,0.15)" },
+  { id: 4, label: "Pay Rate", desc: "Rates & fixed allowances", icon: "💰", accent: "#059669", accentBg: "rgba(5,150,105,0.15)" },
+  { id: 5, label: "Banking", desc: "Disbursement details", icon: "🏦", accent: "#0891B2", accentBg: "rgba(8,145,178,0.15)" },
+  { id: 6, label: "Emergency", desc: "Next-of-kin contacts", icon: "🆘", accent: "#DC2626", accentBg: "rgba(220,38,38,0.15)" },
+  { id: 7, label: "Address", desc: "Location information", icon: "📍", accent: "#D97706", accentBg: "rgba(217,119,6,0.15)" },
 ];
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
-function hexToRgb(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-  return `${r},${g},${b}`;
-}
 function calcAge(dob: string): number {
   if (!dob) return 30;
   const b = new Date(dob), t = new Date();
@@ -229,57 +239,430 @@ const EMPTY_FORM: Employee = {
 const genId = () => `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
 const initials = (e: Partial<Employee>) => `${e.firstName?.[0] || ""}${e.lastName?.[0] || ""}`.toUpperCase();
 const fullName = (e: Partial<Employee>) => [e.firstName, e.middleName, e.lastName].filter(Boolean).join(" ");
-const fmtNum = (n: number) => (n || 0).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const SGD = (n: number) => `SGD ${fmtNum(n)}`;
-const monthLabel = (m: number, y: number) => `${MONTHS[m]} ${y}`;
-
-const AVATAR_COLORS = [
-  { bg: "#FEF3C7", color: "#92400E" }, { bg: "#DBEAFE", color: "#1E40AF" },
-  { bg: "#D1FAE5", color: "#065F46" }, { bg: "#EDE9FE", color: "#5B21B6" },
-  { bg: "#FCE7F3", color: "#9D174D" }, { bg: "#FEF9C3", color: "#713F12" },
-];
-const getAvatar = (id: string | null) => AVATAR_COLORS[(id?.charCodeAt(4) || 0) % AVATAR_COLORS.length];
-
-const Icon = {
-  plus: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>,
-  edit: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z" /></svg>,
-  trash: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3,6 5,6 21,6" /><path d="M19,6v14a2,2,0,0,1-2,2H7a2,2,0,0,1-2-2V6m3,0V4a2,2,0,0,1,2-2h4a2,2,0,0,1,2,2v2" /></svg>,
-  search: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>,
-  chevD: <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6,9 12,15 18,9" /></svg>,
-  chevU: <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18,15 12,9 6,15" /></svg>,
-  user: <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.8"><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" /></svg>,
-  money: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>,
-  check: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20,6 9,17 4,12" /></svg>,
-  close: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>,
-  warn: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>,
-  gift: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 12 20 22 4 22 4 12" /><rect x="2" y="7" width="20" height="5" /><line x1="12" y1="22" x2="12" y2="7" /><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" /><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" /></svg>,
-  arrowL: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15,18 9,12 15,6" /></svg>,
-  arrowR: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9,18 15,12 9,6" /></svg>,
+const initialsColor = (id: string | null) => {
+  const AVATAR_COLORS = [
+    { bg: "#FEF3C7", color: "#92400E" }, { bg: "#DBEAFE", color: "#1E40AF" },
+    { bg: "#D1FAE5", color: "#065F46" }, { bg: "#EDE9FE", color: "#5B21B6" },
+    { bg: "#FCE7F3", color: "#9D174D" }, { bg: "#FEF9C3", color: "#713F12" },
+  ];
+  return AVATAR_COLORS[(id?.charCodeAt(4) || 0) % AVATAR_COLORS.length];
 };
 
-// ─── FIELD SUB-COMPONENTS ─────────────────────────────────────────────────────
-interface FProps { label: string; req?: boolean; name: string; value: string | number; type?: string; placeholder?: string; readOnly?: boolean; onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void; }
-const F = ({ label, req, name, value, type = "text", placeholder, readOnly, onChange }: FProps) => (
-  <div className={`fgrp${req ? " req" : ""}`}>
-    <label>{label}</label>
-    <input type={type} name={name} value={value} placeholder={placeholder} readOnly={readOnly} onChange={onChange}
-      style={readOnly ? { background: "var(--c-bg2)", color: "var(--c-text3)", cursor: "default" } : undefined} />
-  </div>
-);
+// ─── SEARCHABLE SELECT MODAL FIELD ──────────────────────────────────────────
+interface SelectFieldProps {
+  label: string;
+  required?: boolean;
+  value: string;
+  options: { value: string; label: string }[] | string[];
+  onChange: (val: string) => void;
+  placeholder?: string;
+}
 
-interface SProps { label: string; req?: boolean; name: string; value: string | number; options: (string | { value: string; label: string })[]; onChange: (e: ChangeEvent<HTMLSelectElement>) => void; }
-const S = ({ label, req, name, value, options, onChange }: SProps) => (
-  <div className={`fgrp${req ? " req" : ""}`}>
-    <label>{label}</label>
-    <select name={name} value={value} onChange={onChange}>
-      <option value="">— select —</option>
-      {options.map(o => typeof o === "string"
-        ? <option key={o} value={o}>{o}</option>
-        : <option key={o.value} value={o.value}>{o.label}</option>
-      )}
-    </select>
-  </div>
-);
+function SearchableSelectField({ label, required, value, options, onChange, placeholder }: SelectFieldProps) {
+  const { colors, spacing, radius, radiusSm } = usePortalTheme();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const formattedOptions = useMemo(() => {
+    return options.map(o => typeof o === "string" ? { value: o, label: o } : o);
+  }, [options]);
+
+  const filteredOptions = useMemo(() => {
+    return formattedOptions.filter(o => 
+      o.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.value.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [formattedOptions, searchQuery]);
+
+  // Cursor Pagination inside Select Dropdown for low-end devices memory efficiency (O(n) bounds)
+  const { visibleItems, handleScroll } = useCursorPagination(filteredOptions, 20, (item) => item.value);
+
+  const displayLabel = useMemo(() => {
+    const found = formattedOptions.find(o => o.value === value);
+    return found ? found.label : value || placeholder || "— select —";
+  }, [formattedOptions, value, placeholder]);
+
+  return (
+    <View style={{ flex: 1, minWidth: 140, marginBottom: spacing.base }}>
+      <Text style={{ fontSize: 11, fontWeight: "700", color: colors.textSecondary, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.5 }}>
+        {label}{required && <Text style={{ color: colors.ruby }}> *</Text>}
+      </Text>
+      <TouchableOpacity 
+        activeOpacity={0.7}
+        onPress={() => { setModalOpen(true); setSearchQuery(""); }}
+        style={{
+          padding: spacing.base,
+          borderWidth: 1.5,
+          borderColor: colors.border,
+          borderRadius: radiusSm,
+          backgroundColor: colors.bgCard,
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center"
+        }}
+      >
+        <Text style={{ fontSize: 13, color: value ? colors.textPrimary : colors.textMuted, fontWeight: "500" }} numberOfLines={1}>
+          {displayLabel}
+        </Text>
+        <Text style={{ fontSize: 10, color: colors.textSecondary }}>▼</Text>
+      </TouchableOpacity>
+
+      <Modal
+        visible={modalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalOpen(false)}
+      >
+        <TouchableOpacity 
+          activeOpacity={1}
+          onPress={() => setModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.5)",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: spacing.loose
+          }}
+        >
+          <TouchableOpacity 
+            activeOpacity={1}
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              height: 480,
+              backgroundColor: colors.bgCard,
+              borderRadius: radius,
+              overflow: "hidden",
+              borderWidth: 1.5,
+              borderColor: colors.borderBright,
+              ...Platform.select({
+                ios: { shadowColor: "#000", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.4, shadowRadius: 20 },
+                android: { elevation: 12 },
+                web: { boxShadow: `0 12px 48px rgba(0,0,0,0.4)` } as any
+              })
+            }}
+          >
+            {/* Modal Header */}
+            <View style={{ padding: spacing.loose, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.bg2 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: colors.textPrimary }}>Select {label}</Text>
+              <TouchableOpacity onPress={() => setModalOpen(false)} style={{ padding: 4 }}>
+                <Text style={{ fontSize: 16, color: colors.textSecondary, fontWeight: "700" }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Search Bar */}
+            <View style={{ padding: spacing.base, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <TextInput
+                placeholder="Search options..."
+                placeholderTextColor={colors.textMuted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                style={{
+                  padding: spacing.base,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: radiusSm,
+                  backgroundColor: colors.bg2,
+                  color: colors.textPrimary,
+                  fontSize: 13
+                }}
+              />
+            </View>
+
+            {/* Options List */}
+            <ScrollView 
+              scrollEventThrottle={16}
+              onScroll={handleScroll}
+              style={{ flex: 1, padding: spacing.tight }}
+            >
+              {visibleItems.length === 0 ? (
+                <View style={{ padding: spacing.xl, alignItems: "center" }}>
+                  <Text style={{ fontSize: 13, color: colors.textMuted }}>No matching options</Text>
+                </View>
+              ) : (
+                visibleItems.map((item) => {
+                  const isSelected = item.value === value;
+                  return (
+                    <TouchableOpacity
+                      key={item.value}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        onChange(item.value);
+                        setModalOpen(false);
+                      }}
+                      style={{
+                        padding: spacing.base,
+                        borderRadius: radiusSm,
+                        backgroundColor: isSelected ? colors.goldUltra : "transparent",
+                        marginBottom: 2,
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        alignItems: "center"
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, color: isSelected ? colors.gold : colors.textPrimary, fontWeight: isSelected ? "700" : "500" }}>
+                        {item.label}
+                      </Text>
+                      {isSelected && (
+                        <Text style={{ color: colors.gold, fontWeight: "bold", fontSize: 12 }}>✓</Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+    </View>
+  );
+}
+
+// ─── DYNAMIC DATA COLOR ENGINE ────────────────────────────────────────────────
+// O(1) pure functions — no loops, no allocations, register-friendly
+function netPayColor(net: number, colors: any): string {
+  if (net >= 3000) return colors.emerald;
+  if (net >= 1500) return colors.gold;
+  if (net >= 800) return colors.amber;
+  return colors.ruby;
+}
+function otHoursColor(totalOT: number, colors: any): string {
+  if (totalOT > SG_OT_CAP) return colors.ruby;
+  if (totalOT > 60) return colors.amber;
+  if (totalOT > 30) return colors.gold;
+  return colors.emerald;
+}
+function salaryStatusAccent(status: string, colors: any) {
+  switch (status) {
+    case "paid": return { fg: colors.emerald, bg: colors.emeraldGlow, border: "rgba(5,150,105,0.25)" };
+    case "pending": return { fg: colors.amber, bg: colors.goldGlow, border: colors.borderActive };
+    case "processing": return { fg: colors.sapphire, bg: colors.sapphireGlow, border: "rgba(37,99,235,0.25)" };
+    default: return { fg: colors.textMuted, bg: colors.textXMuted, border: colors.border };
+  }
+}
+function empStatusAccent(status: string, colors: any) {
+  return status === "active"
+    ? { fg: colors.emerald, bg: colors.emeraldGlow, border: "rgba(5,150,105,0.25)" }
+    : { fg: colors.textMuted, bg: colors.textXMuted, border: colors.border };
+}
+
+// ─── SALARY TAB COMPONENT ─────────────────────────────────────────────────────
+// Extracted from renderSalary (was a plain function calling hooks — violates Rules of Hooks).
+// As a proper React component, useCursorPagination is always called unconditionally.
+interface SalaryTabProps {
+  emp: Employee;
+  styles: any;
+  colors: any;
+  spacing: any;
+  isMobile: boolean;
+  badgeStyle: (status: string) => any;
+  expandedIdx: number | null;
+  setExpandedIdx: (idx: number | null) => void;
+  radiusSm: number;
+  radiusXs: number;
+}
+
+function SalaryTab({ emp, styles, colors, spacing, isMobile, badgeStyle, expandedIdx, setExpandedIdx, radiusSm, radiusXs }: SalaryTabProps) {
+  // Cursor Pagination on history logs — always called (no conditional hook violation)
+  const { visibleItems: visibleHistory, handleScroll: handleHistoryScroll, hasMore, isLoadingMore } = useCursorPagination(
+    emp.salaryHistory || [], 6, (item) => `${item.month}-${item.year}`
+  );
+
+  return (
+    <View style={{ gap: spacing.base }}>
+      {/* ── SALARY LEDGER TABLE ── */}
+      <View style={[styles.card, { overflow: "hidden" }]}>
+        <View style={styles.cardTitleRow}>
+          <Text style={styles.cardTitle}>Salary Ledger — All Months</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.emerald }} />
+            <Text style={{ fontSize: 9, color: colors.textMuted, fontWeight: "700" }}>{emp.salaryHistory.length} RECORDS</Text>
+          </View>
+        </View>
+
+        {isMobile ? (
+          <ScrollView scrollEventThrottle={16} onScroll={handleHistoryScroll} style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+            {visibleHistory.map((s, idx) => {
+              const totalOT = s.otNormalHours + s.otSaturdayHours;
+              const exOT = Math.max(0, totalOT - SG_OT_CAP);
+              const accent = salaryStatusAccent(s.status, colors);
+              const netColor = netPayColor(s.net, colors);
+              const otColor = otHoursColor(totalOT, colors);
+              const isLatest = idx === 0;
+              return (
+                <View key={idx} style={{ borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: isLatest ? `${colors.gold}06` : "transparent", borderLeftWidth: isLatest ? 3 : 0, borderLeftColor: colors.gold }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.base, paddingTop: spacing.base }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.textPrimary }}>{MONTHS[s.month]} {s.year}</Text>
+                      {isLatest && <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: `${colors.gold}20`, borderWidth: 1, borderColor: `${colors.gold}40` }}><Text style={{ fontSize: 8, fontWeight: "900", color: colors.gold }}>LATEST</Text></View>}
+                      {exOT > 0 && <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: colors.rubyGlow, borderWidth: 1, borderColor: `${colors.ruby}40` }}><Text style={{ fontSize: 8, fontWeight: "900", color: colors.ruby }}>OT EXCEEDED</Text></View>}
+                    </View>
+                    <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: accent.bg, borderWidth: 1, borderColor: accent.border }}>
+                      <Text style={{ fontSize: 8, fontWeight: "900", color: accent.fg, textTransform: "uppercase" }}>{s.status}</Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingHorizontal: spacing.base, paddingBottom: spacing.base, paddingTop: 6 }}>
+                    <View style={{ gap: 3 }}>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>Work: <Text style={{ color: colors.textSecondary, fontWeight: "700" }}>{s.workingDays}d / {s.normalWorkingHours}h</Text></Text>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>OT: <Text style={{ color: otColor, fontWeight: "700" }}>{totalOT}h</Text>{exOT > 0 ? <Text style={{ color: colors.ruby }}> (+{exOT}h excess)</Text> : null}</Text>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>Gross: <Text style={{ color: colors.textSecondary, fontWeight: "700" }}>{fmtCurrency(s.gross, emp.country)}</Text></Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text style={{ fontSize: 9, color: colors.textMuted, marginBottom: 2 }}>NET PAY</Text>
+                      <Text style={{ fontSize: 18, fontWeight: "900", color: netColor }}>{fmtCurrency(s.net, emp.country)}</Text>
+                      {s.paymentDate ? <Text style={{ fontSize: 9, color: colors.textMuted, marginTop: 2 }}>Paid {s.paymentDate}</Text> : null}
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+            {isLoadingMore && <View style={{ paddingVertical: spacing.base, alignItems: "center" }}><ActivityIndicator size="small" color={colors.gold} /></View>}
+          </ScrollView>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator style={{ width: "100%" }}>
+            <View style={{ minWidth: 1240 }}>
+              <View style={[styles.ledgerTableHead, { paddingHorizontal: 4 }]}>
+                {[["Month",1.1],["WD",0.5],["Norm.Hrs",0.7],["OT Norm",0.7],["OT Sat",0.7],["Basic",1],["OT Pay",1],["Sun/PH",0.9],["Allow.",0.9],["SDL",0.7],["Gross",1],["Deduct.",1],["Net Pay",1.1],["Status",0.9]].map(([h,f]) => (
+                  <Text key={h as string} style={[styles.ledgerTableCol, { flex: f as number, fontWeight: "900", fontSize: 8, letterSpacing: 0.5, color: colors.textMuted, textTransform: "uppercase" }]}>{h}</Text>
+                ))}
+              </View>
+              {visibleHistory.map((s, i) => {
+                const totalOT = s.otNormalHours + s.otSaturdayHours;
+                const exOT = Math.max(0, totalOT - SG_OT_CAP);
+                const isLatest = i === 0;
+                const accent = salaryStatusAccent(s.status, colors);
+                const netColor = netPayColor(s.net, colors);
+                const otColor = otHoursColor(totalOT, colors);
+                return (
+                  <View key={i} style={[styles.ledgerTableRow, { backgroundColor: isLatest ? `${colors.gold}06` : i % 2 === 0 ? colors.bgStripe : "transparent", borderLeftWidth: isLatest ? 3 : 0, borderLeftColor: colors.gold }]}>
+                    <View style={[styles.ledgerTableCol, { flex: 1.1, flexDirection: "row", alignItems: "center", gap: 4 }]}>
+                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.textPrimary }}>{MONTHS[s.month]} {s.year}</Text>
+                      {isLatest && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold }} />}
+                    </View>
+                    <Text style={[styles.ledgerTableCol, { flex: 0.5, fontWeight: "700", color: colors.textSecondary }]}>{s.workingDays}</Text>
+                    <Text style={[styles.ledgerTableCol, { flex: 0.7, color: colors.textSecondary }]}>{s.normalWorkingHours}</Text>
+                    <Text style={[styles.ledgerTableCol, { flex: 0.7, color: otColor, fontWeight: "700" }]}>{s.otNormalHours}</Text>
+                    <Text style={[styles.ledgerTableCol, { flex: 0.7, color: otColor, fontWeight: "700" }]}>{s.otSaturdayHours}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 1, color: colors.textPrimary }]}>{fmtCurrency(s.earningHeads.basicPay, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 1, color: otColor }]}>{fmtCurrency(s.earningHeads.otNormalPay + s.earningHeads.otSaturdayPay, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 0.9, color: colors.violet }]}>{fmtCurrency(s.earningHeads.sundayPhPay, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 0.9, color: colors.teal }]}>{fmtCurrency(s.totalAllowances, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 0.7, color: colors.textMuted }]}>{fmtCurrency(s.earningHeads.sdl, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 1, color: colors.emerald, fontWeight: "700" }]}>{fmtCurrency(s.gross, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 1, color: colors.ruby }]}>-{fmtCurrency(s.totalDeductions, emp.country)}</Text>
+                    <Text style={[styles.ledgerTableColRight, { flex: 1.1, color: netColor, fontWeight: "900", fontSize: 13 }]}>{fmtCurrency(s.net, emp.country)}</Text>
+                    <View style={[styles.ledgerTableCol, { flex: 0.9 }]}>
+                      <View style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: accent.bg, borderWidth: 1, borderColor: accent.border, alignSelf: "flex-start" }}>
+                        <Text style={{ fontSize: 8, fontWeight: "900", color: accent.fg, textTransform: "uppercase" }}>{s.status}</Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+              {isLoadingMore && (
+                <View style={{ paddingVertical: spacing.base, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8 }}>
+                  <ActivityIndicator size="small" color={colors.gold} />
+                  <Text style={{ fontSize: 10, color: colors.textMuted }}>Loading more records…</Text>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+        )}
+      </View>
+
+      {/* ── ERP HEAD-WISE BREAKDOWN ── */}
+      <View style={styles.card}>
+        <View style={styles.cardTitleRow}>
+          <Text style={styles.cardTitle}>ERP Monthly Breakdown — Head-wise</Text>
+          <Text style={{ fontSize: 9, color: colors.textMuted }}>Tap row to expand</Text>
+        </View>
+        <View style={{ gap: 4 }}>
+          {emp.salaryHistory.slice().reverse().map((s, i) => {
+            const totalOT = s.otNormalHours + s.otSaturdayHours;
+            const exOT = Math.max(0, totalOT - SG_OT_CAP);
+            const isOpen = expandedIdx === i;
+            const netColor = netPayColor(s.net, colors);
+            const otColor = otHoursColor(totalOT, colors);
+            const accent = salaryStatusAccent(s.status, colors);
+            return (
+              <View key={i} style={{ borderWidth: 1, borderColor: isOpen ? colors.borderBright : colors.border, borderRadius: radiusSm, overflow: "hidden" }}>
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => setExpandedIdx(isOpen ? null : i)}
+                  style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.base, paddingVertical: spacing.tight, backgroundColor: isOpen ? `${colors.gold}08` : colors.bg2, borderLeftWidth: 3, borderLeftColor: isOpen ? colors.gold : accent.fg }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "800", color: colors.textPrimary }}>{MONTHS[s.month]} {s.year}</Text>
+                    {exOT > 0 && <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: colors.rubyGlow, borderWidth: 1, borderColor: `${colors.ruby}40` }}><Text style={{ fontSize: 8, fontWeight: "900", color: colors.ruby }}>⚠ OT EXCEEDED</Text></View>}
+                    <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: accent.bg, borderWidth: 1, borderColor: accent.border }}>
+                      <Text style={{ fontSize: 8, fontWeight: "900", color: accent.fg, textTransform: "uppercase" }}>{s.status}</Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    {!isMobile && (
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <Text style={{ fontSize: 10, color: colors.textMuted }}>Gross: <Text style={{ color: colors.emerald, fontWeight: "700" }}>{fmtCurrency(s.gross, emp.country)}</Text></Text>
+                        <Text style={{ fontSize: 10, color: colors.textMuted }}>Ded: <Text style={{ color: colors.ruby, fontWeight: "700" }}>-{fmtCurrency(s.totalDeductions, emp.country)}</Text></Text>
+                      </View>
+                    )}
+                    <Text style={{ fontSize: 14, fontWeight: "900", color: netColor }}>{fmtCurrency(s.net, emp.country)}</Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, width: 14, textAlign: "center" }}>{isOpen ? "▲" : "▼"}</Text>
+                  </View>
+                </TouchableOpacity>
+                {isOpen && (
+                  <View style={{ backgroundColor: colors.bgCard }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.base, paddingVertical: spacing.tight, backgroundColor: `${netColor}10`, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                      <View style={{ flexDirection: "row", gap: spacing.loose, flexWrap: "wrap" }}>
+                        {[["Work Days", `${s.workingDays}d / ${s.normalWorkingHours}h`, colors.textPrimary], ["OT Hours", `${totalOT}h${exOT > 0 ? ` (+${exOT}h)` : ""}`, otColor], ["1st Half", fmtCurrency(s.firstHalf, emp.country), colors.textPrimary], ["2nd Half", fmtCurrency(s.secondHalf, emp.country), colors.textPrimary]].map(([lbl, val, clr]) => (
+                          <View key={lbl as string}>
+                            <Text style={{ fontSize: 8, color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.5 }}>{lbl}</Text>
+                            <Text style={{ fontSize: 12, fontWeight: "800", color: clr as string }}>{val}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text style={{ fontSize: 8, color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.5 }}>Net Payable</Text>
+                        <Text style={{ fontSize: 18, fontWeight: "900", color: netColor }}>{fmtCurrency(s.net, emp.country)}</Text>
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: isMobile ? "column" : "row" }}>
+                      <View style={{ flex: 1, paddingHorizontal: spacing.base, paddingVertical: spacing.tight, borderRightWidth: isMobile ? 0 : 1, borderRightColor: colors.border, borderBottomWidth: isMobile ? 1 : 0, borderBottomColor: colors.border }}>
+                        <Text style={{ fontSize: 9, fontWeight: "900", color: colors.emerald, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>💹 Earning Heads</Text>
+                        {([["Basic Pay", s.earningHeads.basicPay, colors.textPrimary], ["OT Normal", s.earningHeads.otNormalPay, otColor], ["OT Saturday", s.earningHeads.otSaturdayPay, otColor], ["OT Incentive (0.5×)", s.earningHeads.otIncentiveAllowance, colors.gold], ["Sun/PH Pay", s.earningHeads.sundayPhPay, colors.violet], ["Excess OT Pay", s.earningHeads.excessOTPay, colors.ruby], ["MC Pay", s.earningHeads.mcPay, colors.teal], ["Prorated Allowance", s.earningHeads.proratedAllowance, colors.teal]] as [string, number, string][]).map(([lbl, val, clr]) => val > 0 ? (
+                          <View key={lbl} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>{lbl}</Text>
+                            <Text style={{ fontSize: 11, fontWeight: "700", color: clr }}>{fmtCurrency(val, emp.country)}</Text>
+                          </View>
+                        ) : null)}
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: 6 }}>
+                          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.emerald }}>Gross Total</Text>
+                          <Text style={{ fontSize: 12, fontWeight: "900", color: colors.emerald }}>{fmtCurrency(s.gross, emp.country)}</Text>
+                        </View>
+                      </View>
+                      <View style={{ flex: 1, paddingHorizontal: spacing.base, paddingVertical: spacing.tight }}>
+                        <Text style={{ fontSize: 9, fontWeight: "900", color: colors.ruby, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>📉 Deduction Heads</Text>
+                        {([["Prorated Housing", s.deductionHeads.proratedHousingDeduction, colors.ruby], ["Prorated Other", s.deductionHeads.proratedOtherDeduction, colors.ruby], ["Loan Recovery", s.deductionHeads.loanDeduction, colors.amber], ["CPF Employee", s.deductionHeads.cpfEmployee, colors.sapphire], ["CPF Employer", s.deductionHeads.cpfEmployer, colors.sapphire], ["Advance Recovery", s.deductionHeads.advanceRecovery, colors.amber], ["Skills Dev Levy (SDL)", s.earningHeads.sdl, colors.violet]] as [string, number, string][]).map(([lbl, val, clr]) => val > 0 ? (
+                          <View key={lbl} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                            <Text style={{ fontSize: 11, color: colors.textSecondary }}>{lbl}</Text>
+                            <Text style={{ fontSize: 11, fontWeight: "700", color: clr }}>-{fmtCurrency(val, emp.country)}</Text>
+                          </View>
+                        ) : null)}
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: 6 }}>
+                          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.ruby }}>Total Deductions</Text>
+                          <Text style={{ fontSize: 12, fontWeight: "900", color: colors.ruby }}>-{fmtCurrency(s.totalDeductions, emp.country)}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 export default function StaffEntry() {
@@ -302,9 +685,61 @@ export default function StaffEntry() {
   });
   const [salaryTab, setSalaryTab] = useState<"input" | "preview">("input");
 
-  const { radiusSm } = usePortalTheme();
+  // Dynamic Spacing & Responsive breakpoints hook
+  const { colors, spacing, typography, shadows, radius, radiusSm, radiusXs, isDark } = usePortalTheme();
+  const { isMobile } = usePortalResponsive();
 
-  // ── LIVE PAY PROJECTION ──
+  // Toast Notifier
+  const notify = useCallback((msg: string, type: Toast["type"] = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  // Filtered employees (pre-indexed O(n) calculation)
+  const filtered = useMemo(() => {
+    return emps.filter(e => {
+      const matchSearch = (e.firstName + ' ' + e.lastName + ' ' + e.id + ' ' + e.department + ' ' + e.designation)
+        .toLowerCase()
+        .includes(search.toLowerCase());
+      const matchFilter = filter === "all" || e.status === filter;
+      return matchSearch && matchFilter;
+    });
+  }, [emps, search, filter]);
+
+  // Sidebar Infinite Scroll (Cursor Paginated - High Performance motherboard/bus optimization)
+  const {
+    visibleItems: visibleEmps,
+    handleScroll: handleListScroll,
+    hasMore: hasMoreEmps,
+    isLoadingMore: isLoadingMoreEmps
+  } = useCursorPagination(filtered, 12, (item) => item.id);
+
+  // Selected Employee (cached O(1) lookup wrapper)
+  const selEmp = useMemo(() => {
+    return emps.find(e => e.id === selId) || null;
+  }, [emps, selId]);
+
+  // General Statistics (Single pass O(n) accumulator to preserve CPU cycles)
+  const stats = useMemo(() => {
+    return emps.reduce(
+      (acc, e) => {
+        acc.total++;
+        if (e.status === "active") acc.active++;
+        else acc.inactive++;
+        const latest = e.salaryHistory?.at(-1);
+        if (latest?.status === "pending") acc.pending++;
+        return acc;
+      },
+      { total: 0, active: 0, inactive: 0, pending: 0 }
+    );
+  }, [emps]);
+
+  // Form Field Changer
+  const fChange = useCallback((field: keyof Employee, val: any) => {
+    setForm(p => ({ ...p, [field]: val }));
+  }, []);
+
+  // Live Payroll Projection calculations
   const payProj = useMemo(() => {
     const basicPay = +(form.workingHours * 26 * form.normalRate).toFixed(2);
     const totalAllow = (form.monthlyAllowance || 0) + (form.generalAllowance || 0) + (form.transportAllowance || 0)
@@ -315,505 +750,47 @@ export default function StaffEntry() {
     const maxEarn = Math.max(basicPay, form.monthlyAllowance || 0, form.generalAllowance || 0, form.transportAllowance || 0, form.performanceAllowance || 0, 1);
     const maxDed = Math.max(form.housingDeduction || 0, form.dormSiteDeduction || 0, form.transportDeduction || 0, form.otherDeduction || 0, 1);
     return { basicPay, totalAllow, totalDed, net, maxEarn, maxDed };
-  }, [form.workingHours, form.normalRate, form.monthlyAllowance, form.generalAllowance, form.transportAllowance, form.backPayPlus, form.performanceAllowance, form.travelAllowance, form.housingDeduction, form.otherDeduction, form.dormSiteDeduction, form.transportDeduction, form.courseDeduction, form.foodDeduction, form.loanDeduction]);
+  }, [
+    form.workingHours, form.normalRate, form.monthlyAllowance, form.generalAllowance, 
+    form.transportAllowance, form.backPayPlus, form.performanceAllowance, form.travelAllowance, 
+    form.housingDeduction, form.otherDeduction, form.dormSiteDeduction, form.transportDeduction, 
+    form.courseDeduction, form.foodDeduction, form.loanDeduction
+  ]);
 
-  // ─── CSS ──────────────────────────────────────────────────────────────────
-  const css = useMemo(() => `
-    @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Libre+Baskerville:wght@400;700&family=Fira+Code:wght@400;500;600;700&display=swap');
-
-    .se {
-      --c-bg:        #FAF8F5; --c-bg2: #F3F0EB; --c-bg3: #EAE6DF; --c-bg4: #E0DBD3;
-      --c-border:    rgba(180,165,145,0.55); --c-border2: rgba(180,165,145,0.30);
-      --c-text:      #1C1A17; --c-text2: #4A4540; --c-text3: #8B8178;
-      --c-gold:      #B8860B; --c-gold-l: #D4A017; --c-gold-bg: #FFF8E6;
-      --c-green:     #1A7A4A; --c-green-l: #22A05A; --c-green-bg: #ECFAF2;
-      --c-blue:      #1A5FA8; --c-blue-l: #2B72C8;  --c-blue-bg: #EBF3FF;
-      --c-red:       #C0392B; --c-red-bg: #FEF2F2;
-      --c-amber:     #B7691A; --c-amber-bg: #FFF4E0;
-      --c-purple:    #6B3FA0; --c-purple-bg: #F5EFFF;
-      --c-cyan:      #0B7DA0; --c-cyan-bg: #E8F7FD;
-      --c-teal:      #0F7060;
-      --font:        'Nunito', sans-serif;
-      --mono:        'Fira Code', monospace;
-      --display:     'Libre Baskerville', serif;
-      --r:           ${radiusSm}px;
-      font-family:   var(--font); background: var(--c-bg); color: var(--c-text);
-      display: flex; flex-direction: column; height: calc(100vh - 100px);
-      overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--r);
-      font-size: 13px; box-shadow: 0 2px 20px rgba(180,165,145,0.18);
-    }
-
-    /* ── TOPBAR ── */
-    .se-top { display:flex; align-items:center; justify-content:space-between; padding:11px 20px; background:linear-gradient(135deg,#FFF8EE 0%,#FFF3E0 100%); border-bottom:1px solid var(--c-border); gap:12px; flex-shrink:0; }
-    .se-brand { display:flex; align-items:center; gap:8px; }
-    .se-brand-pill { background:linear-gradient(135deg,#B8860B,#D4A017); color:#FFF8E6; font-family:var(--font); font-weight:900; font-size:10px; padding:3px 10px; border-radius:5px; letter-spacing:0.8px; text-transform:uppercase; box-shadow:0 2px 6px rgba(184,134,11,0.3); }
-    .se-brand-name { font-family:var(--display); font-weight:700; font-size:14px; color:var(--c-text); letter-spacing:-0.2px; }
-    .se-stats { display:flex; gap:0; }
-    .se-stat { display:flex; flex-direction:column; align-items:center; padding:0 16px; border-right:1px solid var(--c-border2); }
-    .se-stat:last-child { border-right:none; padding-right:0; }
-    .se-stat-n { font-family:var(--mono); font-size:18px; font-weight:700; line-height:1.1; }
-    .se-stat-l { font-size:8px; font-weight:700; color:var(--c-text3); text-transform:uppercase; letter-spacing:1px; margin-top:2px; }
-
-    /* ── LAYOUT ── */
-    .se-body { display:flex; flex:1; min-height:0; overflow:hidden; }
-
-    /* ── LIST PANEL ── */
-    .se-list { width:285px; border-right:1px solid var(--c-border); display:flex; flex-direction:column; background:var(--c-bg2); flex-shrink:0; }
-    .se-list-tools { padding:12px; display:flex; flex-direction:column; gap:8px; border-bottom:1px solid var(--c-border); }
-    .se-search { display:flex; align-items:center; gap:7px; background:#FFFFFF; padding:7px 11px; border-radius:8px; border:1px solid var(--c-border); box-shadow:0 1px 4px rgba(180,165,145,0.12); }
-    .se-search:focus-within { border-color:var(--c-gold); box-shadow:0 0 0 3px rgba(212,160,23,0.1); }
-    .se-search input { background:none; border:none; color:var(--c-text); font-size:12px; width:100%; outline:none; font-family:var(--font); }
-    .se-filters { display:flex; gap:5px; }
-    .se-chip { padding:4px 11px; border-radius:20px; font-size:10px; font-weight:700; border:1px solid var(--c-border); background:#FFFFFF; color:var(--c-text3); cursor:pointer; transition:0.15s; font-family:var(--font); }
-    .se-chip:hover { border-color:var(--c-gold); color:var(--c-gold); background:var(--c-gold-bg); }
-    .se-chip.on { background:var(--c-gold); color:#FFF8E6; border-color:var(--c-gold); box-shadow:0 2px 6px rgba(184,134,11,0.25); }
-    .se-list-bar { padding:8px 12px; display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--c-border); background:#FFFFFF; }
-    .se-cnt { margin-left:auto; font-size:10px; font-weight:700; color:var(--c-text3); font-family:var(--mono); }
-    .se-scroll { flex:1; overflow-y:auto; background:var(--c-bg2); }
-
-    /* ── EMP ROW ── */
-    .se-row { display:flex; align-items:center; gap:9px; padding:10px 12px; cursor:pointer; transition:0.12s; border-bottom:1px solid var(--c-border2); position:relative; }
-    .se-row:hover { background:#FFFFFF; }
-    .se-row.sel { background:var(--c-gold-bg); }
-    .se-row.sel::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--c-gold); border-radius:0 3px 3px 0; }
-    .se-av { width:33px; height:33px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11px; flex-shrink:0; font-family:var(--display); box-shadow:0 1px 4px rgba(0,0,0,0.08); }
-    .se-rname { font-weight:700; font-size:12px; color:var(--c-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .se-rsub { font-size:10px; color:var(--c-text3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; font-family:var(--mono); }
-    .se-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
-    .se-dot.active   { background:var(--c-green); box-shadow:0 0 5px rgba(34,160,90,0.45); }
-    .se-dot.inactive { background:var(--c-text3); }
-
-    /* ── DETAIL PANEL ── */
-    .se-detail { flex:1; display:flex; flex-direction:column; overflow-y:auto; background:var(--c-bg); }
-    .se-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px; color:var(--c-text3); }
-    .se-empty-icon { width:100px; height:100px; border-radius:50%; background:var(--c-bg3); display:flex; align-items:center; justify-content:center; margin-bottom:18px; border:2px dashed var(--c-border); }
-    .se-empty-h { font-family:var(--display); font-size:16px; font-weight:700; color:var(--c-text2); margin-bottom:6px; }
-    .se-empty-s { font-size:12px; color:var(--c-text3); text-align:center; max-width:260px; line-height:1.7; }
-
-    /* ── DETAIL HEADER ── */
-    .se-dh { padding:18px 22px 0; border-bottom:1px solid var(--c-border); background:linear-gradient(135deg,#FFFDF8 0%,#FFF8EE 100%); flex-shrink:0; }
-    .se-dt { display:flex; gap:14px; align-items:flex-start; margin-bottom:14px; }
-    .se-d-av { width:60px; height:60px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:900; flex-shrink:0; font-family:var(--display); box-shadow:0 4px 12px rgba(0,0,0,0.1); }
-    .se-dname { font-family:var(--display); font-size:20px; font-weight:700; color:var(--c-text); letter-spacing:-0.3px; line-height:1.15; margin-bottom:4px; }
-    .se-dsub { font-size:11px; color:var(--c-text3); margin-bottom:8px; }
-    .se-dbadges { display:flex; gap:5px; flex-wrap:wrap; }
-    .bx { padding:2px 9px; border-radius:4px; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; }
-    .bx-active    { background:var(--c-green-bg); color:var(--c-green);  border:1px solid rgba(34,160,90,0.3); }
-    .bx-inactive  { background:var(--c-bg3);      color:var(--c-text3);  border:1px solid var(--c-border); }
-    .bx-info      { background:var(--c-blue-bg);  color:var(--c-blue);   border:1px solid rgba(43,114,200,0.25); }
-    .bx-paid      { background:var(--c-green-bg); color:var(--c-green);  border:1px solid rgba(34,160,90,0.25); }
-    .bx-pending   { background:var(--c-amber-bg); color:var(--c-amber);  border:1px solid rgba(183,105,26,0.3); }
-    .bx-processing{ background:var(--c-blue-bg);  color:var(--c-blue);   border:1px solid rgba(43,114,200,0.25); }
-    .bx-gold      { background:var(--c-gold-bg);  color:var(--c-gold);   border:1px solid rgba(212,160,23,0.3); }
-    .bx-mono      { padding:2px 8px; border-radius:4px; background:var(--c-bg3); border:1px solid var(--c-border); font-size:10px; font-family:var(--mono); color:var(--c-text3); }
-    .se-dact { display:flex; gap:5px; margin-left:auto; flex-shrink:0; }
-
-    /* ── TABS ── */
-    .se-tabs { display:flex; margin-top:2px; }
-    .se-tab { background:none; border:none; padding:10px 16px; font-size:12px; font-weight:700; color:var(--c-text3); cursor:pointer; position:relative; transition:0.15s; font-family:var(--font); letter-spacing:0.2px; }
-    .se-tab:hover { color:var(--c-text2); }
-    .se-tab.on { color:var(--c-gold); background:linear-gradient(180deg,transparent 0%,rgba(184,134,11,0.06) 100%); }
-    .se-tab.on::after { content:""; position:absolute; bottom:-1px; left:0; right:0; height:2.5px; background:var(--c-gold); border-radius:2px 2px 0 0; }
-
-    /* ── DETAIL BODY ── */
-    .se-db { padding:18px; display:flex; flex-direction:column; gap:14px; }
-    .card { background:#FFFFFF; border:1px solid var(--c-border); border-radius:12px; padding:16px; box-shadow:0 1px 6px rgba(180,165,145,0.1); }
-    .card-hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
-    .card-t { font-family:var(--font); font-size:10px; font-weight:800; color:var(--c-text2); text-transform:uppercase; letter-spacing:1.2px; }
-    .ig { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:12px; }
-    .ii label { font-size:9px; font-weight:700; color:var(--c-text3); text-transform:uppercase; letter-spacing:0.7px; display:block; margin-bottom:3px; }
-    .ii .v { font-size:13px; font-weight:500; color:var(--c-text); }
-    .ii .v.e { color:var(--c-text3); font-style:italic; font-weight:400; }
-    .ii .v.m { font-family:var(--mono); font-size:11.5px; }
-    .s2 { grid-column:span 2; }
-
-    /* ── RATE STRIP ── */
-    .rs { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
-    .rb { display:flex; flex-direction:column; align-items:center; padding:7px 13px; border-radius:9px; border:1px solid var(--c-border); background:linear-gradient(135deg,#FFFDF8,#FFF8EE); gap:2px; }
-    .rb-l { font-size:8px; font-weight:700; color:var(--c-text3); text-transform:uppercase; letter-spacing:0.5px; }
-    .rb-v { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--c-gold); }
-
-    /* ── NET BANNER ── */
-    .net-ban { background:linear-gradient(135deg,#0A4D2A 0%,#0F6B3A 60%,#0A4D2A 100%); border-radius:10px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; box-shadow:0 4px 14px rgba(15,107,58,0.25); }
-    .nb-label { font-size:10px; font-weight:700; opacity:0.85; text-transform:uppercase; letter-spacing:1px; color:#A7F3D0; }
-    .nb-sub   { font-size:10px; opacity:0.65; margin-top:4px; color:#A7F3D0; }
-    .nb-amt   { font-family:var(--mono); font-size:24px; font-weight:700; color:#6EE7B7; }
-    .nb-split { font-family:var(--mono); font-size:11px; color:rgba(110,231,183,0.75); margin-top:4px; }
-
-    /* ── HOURS ── */
-    .hg { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px; margin-bottom:12px; }
-    .hb { border:1px solid var(--c-border); border-radius:9px; padding:9px 11px; background:var(--c-bg2); }
-    .hb-l { font-size:8px; font-weight:700; color:var(--c-text3); text-transform:uppercase; letter-spacing:0.6px; }
-    .hb-v { font-family:var(--mono); font-size:16px; font-weight:700; color:var(--c-text); margin-top:2px; }
-    .hb-s { font-size:9px; color:var(--c-text3); margin-top:1px; }
-
-    /* ── HEAD GRID ── */
-    .hwg { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
-    .hbox { border:1px solid var(--c-border); border-radius:10px; padding:12px; background:var(--c-bg2); }
-    .hbt { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:10px; display:flex; align-items:center; gap:5px; }
-    .hr { display:flex; align-items:center; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--c-border2); }
-    .hr:last-child { border-bottom:none; }
-    .hl { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--c-text2); }
-    .hv { font-family:var(--mono); font-size:11px; font-weight:700; }
-    .hst { display:flex; justify-content:space-between; margin-top:8px; padding-top:8px; border-top:1.5px solid var(--c-border); font-weight:800; font-size:11px; }
-    .t-g { color:var(--c-green); } .t-r { color:var(--c-red); } .t-a { color:var(--c-amber); }
-    .t-b { color:var(--c-blue); } .t-p { color:var(--c-purple); } .t-m { color:var(--c-text3); } .t-c { color:var(--c-cyan); }
-
-    /* ── OT CAP BOX ── */
-    .ot-cap-box { background:var(--c-purple-bg); border:1px solid rgba(107,63,160,0.2); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
-    .ot-cap-title { font-size:9px; font-weight:800; color:var(--c-purple); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:6px; }
-    .ot-cap-row { display:flex; justify-content:space-between; font-size:11px; padding:3px 0; }
-    .ot-cap-key { color:var(--c-text3); }
-    .ot-cap-val { font-family:var(--mono); font-weight:700; }
-
-    /* ── ALLOWANCE ── */
-    .allow-section { margin-top:10px; }
-    .allow-title { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--c-cyan); margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed rgba(11,125,160,0.3); display:flex; align-items:center; gap:5px; }
-    .allow-row { display:flex; justify-content:space-between; padding:5px 8px; border-radius:6px; background:var(--c-cyan-bg); border:1px solid rgba(11,125,160,0.15); margin-bottom:4px; font-size:11px; }
-
-    /* ── LEDGER TABLE ── */
-    .ltable { width:100%; border-collapse:collapse; font-size:11px; }
-    .ltable th { text-align:left; padding:8px 7px; border-bottom:1px solid var(--c-border); color:var(--c-text3); text-transform:uppercase; font-size:8px; letter-spacing:0.7px; font-weight:700; white-space:nowrap; background:var(--c-bg2); }
-    .ltable td { padding:9px 7px; border-bottom:1px solid var(--c-border2); }
-    .ltable tr:hover td { background:var(--c-bg2); }
-    .ltable tr.cur td { background:var(--c-gold-bg); }
-    .num { font-family:var(--mono); text-align:right; }
-    .cur-tag { display:inline-flex; align-items:center; padding:1px 6px; border-radius:3px; font-size:8px; font-weight:800; background:var(--c-gold-bg); color:var(--c-gold); border:1px solid rgba(212,160,23,0.3); margin-left:5px; }
-
-    /* ── ERP ACCORDION ── */
-    .erp-list { display:flex; flex-direction:column; gap:5px; }
-    .erp-item { border:1px solid var(--c-border); border-radius:10px; overflow:hidden; }
-    .erp-hdr { display:flex; align-items:center; gap:8px; padding:10px 14px; cursor:pointer; transition:0.12s; background:var(--c-bg2); flex-wrap:wrap; }
-    .erp-hdr:hover { background:var(--c-bg3); }
-    .erp-mon { font-family:var(--mono); font-size:11px; font-weight:700; color:var(--c-text); }
-    .erp-net { margin-left:auto; font-family:var(--mono); font-size:12px; font-weight:800; color:var(--c-green); }
-    .erp-body { padding:12px 14px; border-top:1px solid var(--c-border); background:#FFFFFF; }
-    .esec { margin-bottom:12px; }
-    .esec-t { font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--c-text3); margin-bottom:7px; padding-bottom:5px; border-bottom:1px solid var(--c-border); }
-    .ekvg { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
-    .ekv { display:flex; justify-content:space-between; padding:4px 7px; border-radius:5px; background:var(--c-bg2); }
-    .ekv .k { font-size:10px; color:var(--c-text3); }
-    .ekv .v { font-family:var(--mono); font-size:10px; font-weight:700; }
-    .etr { display:flex; justify-content:space-between; align-items:center; padding:8px 7px; border-top:1.5px solid var(--c-border); margin-top:6px; font-weight:800; }
-    .enet { background:var(--c-green-bg); border-radius:8px; padding:10px 12px; border:1px solid rgba(34,160,90,0.2); }
-    .enet-label   { font-size:9px; font-weight:800; color:var(--c-text3); text-transform:uppercase; }
-    .enet-formula { font-size:10px; color:var(--c-text3); margin-top:2px; }
-    .enet-amt     { font-family:var(--mono); font-size:18px; font-weight:800; color:var(--c-green); }
-
-    /* ── FORM FIELDS (shared) ── */
-    .fgrp { display:flex; flex-direction:column; gap:5px; }
-    .fgrp label { font-size:10px; font-weight:800; color:var(--c-text3); text-transform:uppercase; letter-spacing:0.6px; }
-    .fgrp input, .fgrp select, .fgrp textarea {
-      padding:9px 11px; border-radius:9px; border:1.5px solid var(--c-border);
-      background:#FFFFFF; color:var(--c-text); font-size:12.5px; font-family:var(--font);
-      transition:all 0.18s; outline:none;
-    }
-    .fgrp textarea { resize:vertical; min-height:72px; }
-    .fgrp input:hover, .fgrp select:hover, .fgrp textarea:hover { border-color:rgba(180,165,145,0.8); }
-    .fgrp input:focus, .fgrp select:focus, .fgrp textarea:focus {
-      border-color:var(--wiz-accent, var(--c-gold));
-      box-shadow:0 0 0 3px rgba(var(--wiz-accent-rgb, 184,134,11), 0.1);
-    }
-    .fgrp.req label::after { content:" *"; color:var(--c-red); font-size:9px; }
-    .fg2 { display:grid; grid-template-columns:1fr 1fr;         gap:12px; }
-    .fg3 { display:grid; grid-template-columns:1fr 1fr 1fr;     gap:12px; }
-    .fg4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; }
-    .fg5 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:12px; }
-    .hr-rate-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 12px;
-    }
-    .rate-day-input {
-      padding: 9px 11px !important;
-      border: 1.5px dashed var(--c-border) !important;
-      border-radius: 9px !important;
-      background: var(--c-bg2) !important;
-      color: var(--c-text2) !important;
-      font-size: 12.5px !important;
-      font-family: var(--font) !important;
-      cursor: default !important;
-      width: 100% !important;
-      box-sizing: border-box !important;
-      outline: none !important;
-    }
-    .rate-readonly-badge {
-      display: inline-block;
-      font-size: 8px;
-      font-weight: 800;
-      color: var(--c-green);
-      background: var(--c-green-bg);
-      border: 1px solid rgba(26,122,74,0.2);
-      border-radius: 4px;
-      padding: 1px 5px;
-      margin-left: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      vertical-align: middle;
-    }
-
-    /* ── COUNTRY ID SECTION ── */
-    .country-id-section { border:2px solid var(--id-color, var(--c-border)); border-radius:12px; overflow:hidden; margin-bottom:14px; }
-    .country-id-header { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:linear-gradient(135deg,rgba(var(--id-color-rgb,107,114,128),0.10),rgba(var(--id-color-rgb,107,114,128),0.04)); border-bottom:1px solid rgba(var(--id-color-rgb,107,114,128),0.2); }
-    .country-id-badge { font-size:12px; font-weight:800; color:var(--id-color, var(--c-text2)); display:flex; align-items:center; gap:7px; }
-    .country-id-body { padding:14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:12px; border-left:4px solid var(--id-color, var(--c-border)); background:#FAFAF8; }
-    .field-hint { font-size:10px; color:var(--c-text3); margin-top:4px; display:flex; align-items:center; gap:4px; font-style:italic; }
-
-    /* ── BUTTONS ── */
-    .btn { padding:9px 16px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s; border:1.5px solid var(--c-border); background:#FFFFFF; color:var(--c-text); font-family:var(--font); white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,0.06); }
-    .btn:hover { background:var(--c-bg3); transform:translateY(-1px); box-shadow:0 3px 8px rgba(0,0,0,0.1); }
-    .btn.p  { background:linear-gradient(135deg,#B8860B,#D4A017); color:#FFF8E6; border-color:var(--c-gold); box-shadow:0 3px 10px rgba(184,134,11,0.35); }
-    .btn.p:hover { filter:brightness(1.08); box-shadow:0 5px 16px rgba(184,134,11,0.45); }
-    .btn.d  { color:var(--c-red);   border-color:rgba(192,57,43,0.3); background:var(--c-red-bg); }
-    .btn.d:hover { background:#FECACA; }
-    .btn.g  { color:var(--c-green); border-color:rgba(34,160,90,0.3); background:var(--c-green-bg); }
-    .btn.c  { color:var(--c-cyan);  border-color:rgba(11,125,160,0.3); background:var(--c-cyan-bg); }
-    .btn.sm { padding:5px 12px; font-size:11px; border-radius:7px; }
-    .ibtn { background:none; border:none; cursor:pointer; color:var(--c-text3); display:inline-flex; align-items:center; padding:6px; border-radius:7px; transition:0.12s; }
-    .ibtn:hover { background:var(--c-bg3); color:var(--c-text); }
-
-    /* ── MODALS (overlay) ── */
-    .mbg { position:absolute; inset:0; background:rgba(10,8,5,0.65); backdrop-filter:blur(16px) saturate(1.4); display:flex; align-items:center; justify-content:center; z-index:100; padding:16px; animation:bgIn 0.22s ease; }
-    @keyframes bgIn { from { opacity:0; } to { opacity:1; } }
-    .modal { background:#FAFAF8; border-radius:20px; width:100%; max-width:800px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 40px 100px rgba(10,8,5,0.4),0 0 0 1px rgba(255,255,255,0.6) inset; border:1px solid rgba(180,165,145,0.4); animation:mIn 0.3s cubic-bezier(0.34,1.15,0.64,1); overflow:hidden; }
-    .modal.sm { max-width:460px; } .modal.md { max-width:620px; } .modal.lg { max-width:960px; } .modal.xl { max-width:1080px; }
-    @keyframes mIn { from { transform:translateY(24px) scale(0.95); opacity:0; } to { transform:translateY(0) scale(1); opacity:1; } }
-
-    /* ── GENERIC MODAL HEADER (delete/salary/allowance) ── */
-    .mhd { padding:18px 22px 16px; border-bottom:1px solid rgba(180,165,145,0.3); display:flex; justify-content:space-between; align-items:center; flex-shrink:0; background:linear-gradient(135deg,#FFFDF8 0%,#FFF8EE 50%,#FFF3E0 100%); position:relative; overflow:hidden; }
-    .mhd::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; background:linear-gradient(180deg,#B8860B 0%,#E6BE44 50%,#B8860B 100%); }
-    .mhd-icon { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; background:linear-gradient(135deg,#FFF8E6,#FFF0C0); border:1.5px solid rgba(184,134,11,0.25); box-shadow:0 3px 10px rgba(184,134,11,0.2); }
-    .mt { font-family:var(--display); font-size:18px; font-weight:700; color:var(--c-text); letter-spacing:-0.3px; }
-    .ms { font-size:11px; color:var(--c-text3); margin-top:3px; }
-    .mb { padding:20px; overflow-y:auto; flex:1; background:#F5F2ED; }
-    .mf { padding:14px 24px; border-top:1px solid rgba(180,165,145,0.3); display:flex; justify-content:flex-end; gap:10px; flex-shrink:0; background:linear-gradient(135deg,#FAFAF8,#F5F2ED); }
-
-    /* ══════════════════════════════════════════════════════════
-       WIZARD MODAL  (Create / Edit)
-    ══════════════════════════════════════════════════════════ */
-    .wiz-modal { max-width:1060px !important; }
-
-    /* Wizard header */
-    .wiz-head { display:flex; align-items:stretch; justify-content:space-between; border-bottom:2px solid var(--wiz-accent,var(--c-gold)); flex-shrink:0; background:linear-gradient(135deg,#FFFDF8,#FFF8EE); position:relative; }
-    .wiz-head::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--wiz-accent,var(--c-gold)); }
-    .wiz-head-left { display:flex; align-items:center; border-right:1px solid var(--c-border2); }
-    .wiz-head-icon { width:58px; height:58px; display:flex; align-items:center; justify-content:center; font-size:26px; background:var(--wiz-accent-bg,var(--c-gold-bg)); border-right:1px solid var(--c-border2); flex-shrink:0; }
-    .wiz-head-info { padding:0 16px; }
-    .wiz-head-title { font-family:var(--display); font-size:15px; font-weight:700; color:var(--c-text); }
-    .wiz-head-sub { font-size:10px; color:var(--c-text3); margin-top:3px; text-transform:uppercase; letter-spacing:0.5px; }
-    .wiz-head-right { display:flex; align-items:center; padding:0 20px; gap:14px; }
-    .wiz-close-btn { background:none; border:none; cursor:pointer; color:var(--c-text3); display:flex; align-items:center; padding:6px; border-radius:6px; transition:0.12s; }
-    .wiz-close-btn:hover { background:var(--c-bg3); color:var(--c-text); }
-    .wiz-prog-wrap { display:flex; flex-direction:column; align-items:flex-end; }
-    .wiz-prog-label { font-size:9px; font-weight:800; color:var(--c-text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:5px; }
-    .wiz-prog-bar { width:180px; height:3px; background:var(--c-border); position:relative; }
-    .wiz-prog-fill { position:absolute; left:0; top:0; height:100%; background:var(--wiz-accent,var(--c-gold)); transition:width 0.3s ease; }
-    .wiz-prog-pct { font-size:10px; font-weight:800; color:var(--wiz-accent,var(--c-gold)); margin-top:5px; font-family:var(--mono); }
-
-    /* Wizard body (sidebar + content) */
-    .wiz-body { display:flex; flex:1; min-height:0; overflow:hidden; }
-
-    /* Sidebar */
-    .wiz-sidebar { width:206px; background:linear-gradient(180deg,#FFFDF8,#FFF8EE); border-right:1px solid var(--c-border); display:flex; flex-direction:column; flex-shrink:0; overflow-y:auto; }
-    .wiz-sidebar-hd { height:34px; display:flex; align-items:center; padding:0 14px; border-bottom:1px solid var(--c-border); }
-    .wiz-sidebar-hd-txt { font-size:8.5px; font-weight:900; color:var(--c-text3); text-transform:uppercase; letter-spacing:1.4px; }
-    .wiz-step { display:flex; align-items:stretch; cursor:pointer; border-bottom:1px solid var(--c-border2); transition:background 0.12s; position:relative; }
-    .wiz-step:hover { background:#FFF3E0; }
-    .wiz-step.active { background:var(--wiz-accent-bg,var(--c-gold-bg)); }
-    .wiz-step.active::after { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--wiz-accent,var(--c-gold)); }
-    .wiz-step.done { background:#FFFFF8; }
-    .wiz-step-num { width:42px; display:flex; align-items:center; justify-content:center; flex-shrink:0; border-right:1px solid var(--c-border2); }
-    .wiz-step-badge { width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:900; font-family:var(--mono); background:var(--c-border); color:var(--c-text3); transition:0.15s; }
-    .wiz-step.active .wiz-step-badge { background:var(--wiz-accent,var(--c-gold)); color:#FFF8E6; }
-    .wiz-step.done   .wiz-step-badge { background:var(--c-green); color:#fff; font-size:12px; }
-    .wiz-step-info { flex:1; padding:9px 11px; }
-    .wiz-step-name { font-size:11.5px; font-weight:700; color:var(--c-text2); line-height:1.2; transition:0.12s; }
-    .wiz-step.active .wiz-step-name { color:var(--wiz-accent,var(--c-gold)); }
-    .wiz-step.done   .wiz-step-name { color:var(--c-green); }
-    .wiz-step-desc { font-size:9.5px; color:var(--c-text3); margin-top:2px; line-height:1.3; }
-
-    /* Content area */
-    .wiz-content { flex:1; overflow-y:auto; background:#FAFAF7; }
-    .wiz-panel { display:none; flex-direction:column; }
-    .wiz-panel.active { display:flex; }
-    .wiz-panel-head { height:50px; display:flex; align-items:center; border-bottom:1px solid var(--c-border); background:var(--wiz-accent-bg,var(--c-gold-bg)); flex-shrink:0; }
-    .wiz-panel-icon { width:50px; height:50px; display:flex; align-items:center; justify-content:center; font-size:20px; border-right:1px solid var(--c-border); flex-shrink:0; }
-    .wiz-panel-info { padding:0 16px; }
-    .wiz-panel-name { font-size:12.5px; font-weight:800; color:var(--c-text); }
-    .wiz-panel-step { font-size:9.5px; color:var(--c-text3); margin-top:2px; text-transform:uppercase; letter-spacing:0.7px; }
-    .wiz-fields { padding:16px; }
-
-    /* Photo strip */
-    .wiz-photo-strip { display:flex; align-items:center; background:var(--c-bg2); border-bottom:1px solid var(--c-border); padding:12px 16px; gap:14px; flex-shrink:0; }
-    .wiz-photo-ring { width:52px; height:52px; border:2.5px solid var(--wiz-accent,var(--c-gold)); display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--wiz-accent-bg,var(--c-gold-bg)); cursor:pointer; overflow:hidden; position:relative; }
-    .wiz-photo-ring img { width:100%; height:100%; object-fit:cover; }
-    .wiz-photo-ring-cam { font-size:20px; }
-    .wiz-photo-meta { flex:1; }
-    .wiz-photo-name { font-size:13px; font-weight:700; color:var(--c-text); font-family:var(--display); }
-    .wiz-photo-sub  { font-size:10px; color:var(--c-text3); margin-top:3px; }
-    .wiz-photo-btn  { font-size:10px; font-weight:700; color:var(--wiz-accent,var(--c-gold)); background:var(--wiz-accent-bg,var(--c-gold-bg)); border:1px solid rgba(var(--wiz-accent-rgb,184,134,11),0.3); padding:5px 12px; cursor:pointer; font-family:var(--font); text-transform:uppercase; letter-spacing:0.5px; transition:0.15s; }
-    .wiz-photo-btn:hover { filter:brightness(0.95); }
-
-    /* Section divider inside form */
-    .wiz-sec { display:flex; align-items:center; margin:14px 0 10px; }
-    .wiz-sec-label { font-size:8.5px; font-weight:900; color:var(--wiz-accent,var(--c-gold)); text-transform:uppercase; letter-spacing:1.5px; white-space:nowrap; margin-right:10px; }
-    .wiz-sec-line  { flex:1; height:1px; background:var(--c-border); }
-
-    /* Inline info box */
-    .wiz-info-box { display:flex; align-items:flex-start; gap:9px; padding:10px 13px; background:var(--wiz-accent-bg,var(--c-gold-bg)); border:1px solid rgba(var(--wiz-accent-rgb,184,134,11),0.2); margin-bottom:12px; }
-    .wiz-info-icon { font-size:14px; flex-shrink:0; margin-top:1px; }
-    .wiz-info-text { font-size:11px; color:var(--c-text2); line-height:1.6; }
-
-    /* Pay calculator strip */
-    .pay-calc-strip { display:flex; align-items:stretch; background:var(--c-green-bg); border:1px solid rgba(26,122,74,0.2); margin-bottom:12px; }
-    .pay-calc-item { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px 16px; flex:1; }
-    .pay-calc-divider { width:1px; background:rgba(26,122,74,0.2); flex-shrink:0; }
-    .pay-calc-label { font-size:8.5px; font-weight:700; color:var(--c-text3); text-transform:uppercase; letter-spacing:0.6px; }
-    .pay-calc-val   { font-family:var(--mono); font-size:14px; font-weight:800; color:var(--c-green); margin-top:3px; }
-
-    /* Wizard footer / navigation */
-    .wiz-foot { display:flex; align-items:center; justify-content:space-between; height:54px; padding:0 20px; border-top:1px solid var(--c-border); background:linear-gradient(135deg,#FFFDF8,#FFF8EE); flex-shrink:0; }
-    .wiz-dots { display:flex; align-items:center; gap:5px; }
-    .wiz-dot { width:7px; height:7px; cursor:pointer; background:var(--c-border); transition:0.15s; }
-    .wiz-dot.active { background:var(--wiz-accent,var(--c-gold)); }
-    .wiz-dot.done   { background:var(--c-green); }
-    .wiz-counter { font-size:10px; font-weight:800; color:var(--c-text3); font-family:var(--mono); margin-left:10px; letter-spacing:0.5px; }
-    .wiz-nav-btns { display:flex; align-items:center; gap:8px; }
-    .wiz-btn-back { display:flex; align-items:center; gap:5px; height:34px; padding:0 16px; background:#FFFFFF; border:1.5px solid var(--c-border); color:var(--c-text2); font-size:11px; font-weight:700; cursor:pointer; font-family:var(--font); text-transform:uppercase; letter-spacing:0.5px; transition:background 0.15s; }
-    .wiz-btn-back:hover { background:var(--c-bg3); }
-    .wiz-btn-next { display:flex; align-items:center; gap:5px; height:34px; padding:0 20px; background:var(--wiz-accent,var(--c-gold)); border:1.5px solid var(--wiz-accent,var(--c-gold)); color:#FFF8E6; font-size:11px; font-weight:700; cursor:pointer; font-family:var(--font); text-transform:uppercase; letter-spacing:0.5px; transition:filter 0.15s; }
-    .wiz-btn-next:hover { filter:brightness(1.08); }
-    .wiz-btn-finish { display:flex; align-items:center; gap:6px; height:38px; padding:0 24px; background:linear-gradient(135deg,#1A7A4A,#22A05A); border:none; color:#fff; font-size:12px; font-weight:800; cursor:pointer; font-family:var(--font); text-transform:uppercase; letter-spacing:0.7px; border-radius:9px; box-shadow:0 4px 14px rgba(26,122,74,0.4); transition:all 0.18s; }
-    .wiz-btn-finish:hover { filter:brightness(1.1); box-shadow:0 6px 20px rgba(26,122,74,0.5); transform:translateY(-1px); }
-
-    /* ── SALARY MODAL STYLES ── */
-    .sal-tabs { display:flex; gap:0; border-bottom:2px solid var(--c-border); margin-bottom:18px; background:var(--c-bg2); border-radius:10px 10px 0 0; overflow:hidden; }
-    .sal-tab  { flex:1; padding:11px 8px; border:none; background:none; font-size:11px; font-weight:700; color:var(--c-text3); cursor:pointer; transition:0.15s; font-family:var(--font); display:flex; align-items:center; justify-content:center; gap:5px; border-bottom:2px solid transparent; margin-bottom:-2px; }
-    .sal-tab:hover { color:var(--c-text2); background:rgba(0,0,0,0.03); }
-    .sal-tab.on { color:var(--c-gold); border-bottom-color:var(--c-gold); background:var(--c-gold-bg); }
-    .fs { display:flex; flex-direction:column; gap:14px; background:#FFFFFF; border-radius:14px; border:1px solid var(--c-border); padding:18px 20px; margin-bottom:14px; box-shadow:0 1px 8px rgba(180,165,145,0.1); position:relative; overflow:hidden; }
-    .fs::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--c-gold); }
-    .fs-lbl { font-size:11px; font-weight:900; color:var(--c-gold); text-transform:uppercase; letter-spacing:1.2px; padding-bottom:10px; border-bottom:1px solid rgba(180,165,145,0.2); margin-bottom:2px; }
-    .live-banner { background:linear-gradient(135deg,#0A3D1F 0%,#0F5C2E 50%,#0A3D1F 100%); border-radius:14px; padding:18px 22px; margin-bottom:18px; box-shadow:0 6px 24px rgba(10,61,31,0.3); position:relative; overflow:hidden; }
-    .lb-title { font-size:9px; font-weight:900; color:rgba(167,243,208,0.8); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:14px; display:flex; align-items:center; gap:6px; }
-    .lb-grid  { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .lb-item  { background:rgba(255,255,255,0.07); border-radius:10px; padding:12px 14px; border:1px solid rgba(255,255,255,0.1); }
-    .lb-val   { font-family:var(--mono); font-size:17px; font-weight:800; color:#6EE7B7; line-height:1; }
-    .lb-val.red  { color:#FCA5A5; } .lb-val.gold { color:#FCD34D; font-size:20px; }
-    .lb-val.blue { color:#93C5FD; font-size:14px; } .lb-val.purple { color:#C4B5FD; font-size:14px; }
-    .lb-val.gray { color:rgba(167,243,208,0.7); font-size:13px; }
-    .lb-lbl { font-size:9px; font-weight:700; color:rgba(167,243,208,0.6); text-transform:uppercase; letter-spacing:0.8px; margin-top:5px; }
-    .hw-panel  { border-radius:12px; overflow:hidden; border:1px solid var(--c-border); box-shadow:0 2px 12px rgba(0,0,0,0.06); margin-bottom:16px; }
-    .hw-header { display:flex; align-items:center; gap:8px; padding:10px 16px; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:1.2px; }
-    .hw-header.earn { background:linear-gradient(135deg,#ECFAF2,#D1FAE5); color:#065F46; border-bottom:1px solid rgba(34,160,90,0.2); }
-    .hw-header.ded  { background:linear-gradient(135deg,#FEF2F2,#FEE2E2); color:#991B1B; border-bottom:1px solid rgba(220,38,38,0.2); }
-    .hw-row { display:flex; align-items:center; justify-content:space-between; padding:8px 16px; border-bottom:1px solid var(--c-border2); transition:background 0.1s; }
-    .hw-row:last-child { border-bottom:none; }
-    .hw-row:hover { background:var(--c-bg2); }
-    .hw-row-label { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--c-text2); }
-    .hw-row-icon { width:26px; height:26px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
-    .hw-row-icon.g { background:rgba(34,160,90,0.1); } .hw-row-icon.r { background:rgba(192,57,43,0.1); }
-    .hw-row-icon.b { background:rgba(26,95,168,0.1); } .hw-row-icon.p { background:rgba(107,63,160,0.1); }
-    .hw-row-icon.a { background:rgba(183,105,26,0.1); } .hw-row-icon.c { background:rgba(11,125,160,0.1); }
-    .hw-bar-wrap { flex:1; margin:0 12px; height:4px; background:var(--c-bg3); border-radius:4px; overflow:hidden; }
-    .hw-bar { height:100%; border-radius:4px; transition:width 0.4s ease; }
-    .hw-bar.g { background:linear-gradient(90deg,#22A05A,#10B981); } .hw-bar.r { background:linear-gradient(90deg,#EF4444,#DC2626); }
-    .hw-bar.b { background:linear-gradient(90deg,#3B82F6,#1D4ED8); } .hw-bar.p { background:linear-gradient(90deg,#8B5CF6,#6D28D9); }
-    .hw-bar.a { background:linear-gradient(90deg,#F59E0B,#D97706); } .hw-bar.c { background:linear-gradient(90deg,#06B6D4,#0891B2); }
-    .hw-val { font-family:var(--mono); font-size:12px; font-weight:700; min-width:90px; text-align:right; }
-    .hw-val.g { color:var(--c-green); } .hw-val.r { color:var(--c-red); } .hw-val.b { color:var(--c-blue); }
-    .hw-val.p { color:var(--c-purple); } .hw-val.a { color:var(--c-amber); } .hw-val.c { color:var(--c-cyan); }
-    .hw-total { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; font-weight:800; font-size:12px; }
-    .hw-total.earn { background:rgba(34,160,90,0.06); color:var(--c-green); border-top:1.5px solid rgba(34,160,90,0.2); }
-    .hw-total.ded  { background:rgba(192,57,43,0.06); color:var(--c-red);   border-top:1.5px solid rgba(192,57,43,0.2); }
-    .net-strip { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-radius:12px; margin-top:14px; background:linear-gradient(135deg,#ECFAF2,#D1FAE5); border:1.5px solid rgba(34,160,90,0.25); }
-    .net-strip-left   { display:flex; flex-direction:column; gap:3px; }
-    .net-strip-label  { font-size:9px; font-weight:900; color:var(--c-green); text-transform:uppercase; letter-spacing:1px; }
-    .net-strip-formula{ font-size:10px; color:var(--c-text3); }
-    .net-strip-halves { font-size:10px; color:var(--c-text3); }
-    .net-strip-amount { font-family:var(--mono); font-size:26px; font-weight:900; color:var(--c-green); }
-    .ot-alert { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:9px; margin-bottom:14px; background:var(--c-amber-bg); border:1px solid rgba(183,105,26,0.3); }
-    .ot-alert-icon { font-size:18px; flex-shrink:0; }
-    .ot-alert-text { font-size:11px; color:var(--c-amber); font-weight:700; }
-    .ot-alert-sub  { font-size:10px; color:var(--c-text3); margin-top:2px; }
-
-    /* ── TOAST ── */
-    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1C1A17; color:#FAF8F5; padding:10px 18px; border-radius:10px; display:flex; align-items:center; gap:8px; font-weight:700; font-size:12px; z-index:1000; box-shadow:0 12px 32px rgba(28,26,23,0.3); animation:tIn 0.3s; border:1px solid rgba(255,255,255,0.08); }
-    @keyframes tIn { from { transform:translate(-50%,14px); opacity:0; } to { transform:translate(-50%,0); opacity:1; } }
-    .toast.success { border-left:3px solid var(--c-green); } .toast.danger { border-left:3px solid var(--c-red); } .toast.warn { border-left:3px solid var(--c-amber); }
-
-    /* ── MISC ── */
-    ::-webkit-scrollbar { width:4px; height:4px; }
-    ::-webkit-scrollbar-track { background:transparent; }
-    ::-webkit-scrollbar-thumb { background:var(--c-border); border-radius:10px; }
-    ::-webkit-scrollbar-thumb:hover { background:var(--c-text3); }
-    .info-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:6px; border:1px solid var(--c-border); font-size:10px; }
-
-    @media (max-width:900px) {
-      .wiz-sidebar { width:48px; }
-      .wiz-step-info { display:none; }
-      .wiz-step-num { width:48px; }
-      .fg3 { grid-template-columns:1fr 1fr; }
-      .fg4 { grid-template-columns:1fr 1fr; }
-      .fg5 { grid-template-columns:1fr 1fr 1fr; }
-      .hwg { grid-template-columns:1fr; }
-      .hr-rate-grid { grid-template-columns: 1fr 1fr 1fr; }
-    }
-    @media (max-width:640px) {
-      .se-list { width:200px; }
-      .wiz-sidebar { display:none; }
-      .fg3, .fg4, .fg5 { grid-template-columns:1fr; }
-      .wiz-prog-wrap { display:none; }
-      .hr-rate-grid { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width:420px) {
-      .hr-rate-grid { grid-template-columns: 1fr; }
-    }
-  `, [radiusSm]);
-
-  // ─── CALLBACKS ────────────────────────────────────────────────────────────
-  const notify = useCallback((msg: string, type: Toast["type"] = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3000);
-  }, []);
-
-  const selEmp = emps.find(e => e.id === selId);
-  const filtered = useMemo(() => emps.filter(e => {
-    const ok = filter === "all" || e.status === filter;
-    const q = search.toLowerCase();
-    return ok && (!q || fullName(e).toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || e.department.toLowerCase().includes(q));
-  }), [emps, filter, search]);
-
-  const stats = useMemo(() => ({
-    total: emps.length,
-    active: emps.filter(e => e.status === "active").length,
-    inactive: emps.filter(e => e.status === "inactive").length,
-    pending: emps.filter(e => e.salaryHistory?.at(-1)?.status === "pending").length,
-  }), [emps]);
-
-  const fChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    const numFields = ["normalRate", "otRate", "phSundayRate", "workingHours", "monthlyAllowance", "generalAllowance", "transportAllowance", "backPayPlus", "performanceAllowance", "travelAllowance", "housingDeduction", "otherDeduction", "dormSiteDeduction", "transportDeduction", "courseDeduction", "foodDeduction", "loanDeduction"];
-    setForm(p => ({ ...p, [name]: numFields.includes(name) ? +value : value }));
-  };
-
+  // CRUD Operations
   const doCreate = () => {
-    const ne: Employee = { ...form, id: genId(), salaryHistory: genHistory(form) };
-    setEmps(p => [...p, ne]); setSelId(ne.id); setTab("overview"); setModal(null); setWizardStep(1);
+    const ne: Employee = { 
+      ...form, 
+      id: genId(), 
+      salaryHistory: genHistory({ ...form, id: "TEMP" }) 
+    };
+    setEmps(p => [...p, ne]); 
+    setSelId(ne.id); 
+    setTab("overview"); 
+    setModal(null); 
+    setWizardStep(1);
     notify(`${fullName(ne)} registered successfully`);
   };
+
   const doUpdate = () => {
     setEmps(p => p.map(e => (e.id === form.id ? { ...e, ...form } : e) as Employee));
-    setModal(null); setWizardStep(1); notify("Employee record updated");
+    setModal(null); 
+    setWizardStep(1); 
+    notify("Employee record updated");
   };
+
   const doDelete = () => {
     const name = selEmp ? fullName(selEmp) : "Employee";
     setEmps(p => p.filter(e => e.id !== selId));
-    setSelId(null); setModal(null); notify(`${name} removed`, "danger");
+    setSelId(null); 
+    setModal(null); 
+    notify(`${name} removed`, "danger");
   };
+
   const processSalary = () => {
     if (!selEmp) return;
-    const rec = calcSalary(selEmp,
+    const rec = calcSalary(
+      selEmp,
       salaryForm.workingDays, salaryForm.totalWorkdays, salaryForm.saturdays,
       salaryForm.otNormal, salaryForm.otSaturday, salaryForm.sundayPh, salaryForm.mcDays,
       salaryForm.generalAllowance, salaryForm.transportAllowance, salaryForm.backPayPlus,
@@ -825,409 +802,953 @@ export default function StaffEntry() {
     rec.status = "paid";
     rec.paymentDate = new Date().toLocaleDateString("en-SG");
     setEmps(p => p.map(e => e.id === selId ? { ...e, salaryHistory: [...e.salaryHistory, rec] } : e));
-    setModal(null); notify(`Salary processed — Net ${SGD(rec.net)}`);
+    setModal(null); 
+    notify(`Salary processed — Net ${fmtCurrency(rec.net, selEmp.country)}`);
   };
+
   const toggleStatus = (id: string) => {
     setEmps(p => p.map(e => e.id === id ? { ...e, status: e.status === "active" ? "inactive" : "active" } : e));
     notify("Status updated");
   };
 
-  // Photo upload
-  const handlePhotoUpload = (field: "photo" | "emergencyContactPhoto") => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const r = new FileReader();
-    r.onload = ev => setForm(p => ({ ...p, [field]: ev.target?.result as string }));
-    r.readAsDataURL(file);
-  };
+  // ─── CROSS-PLATFORM PHOTO / FILE PICKER ──────────────────────────────────────
+  // Web: uses hidden <input type="file"> via DOM — zero dependencies, instant
+  // Native: shows action sheet modal (ready to wire expo-image-picker when installed)
+  const [photoPickerModal, setPhotoPickerModal] = useState<"photo" | "emergencyContactPhoto" | null>(null);
 
-  // ─── WIZARD: open helper ──────────────────────────────────────────────────
+  const pickPhoto = useCallback((field: "photo" | "emergencyContactPhoto") => {
+    if (Platform.OS === "web") {
+      // Web: create a hidden file input and trigger it
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*,.pdf,.doc,.docx";
+      input.onchange = (e: any) => {
+        const file = e.target?.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target?.result as string;
+          fChange(field, dataUrl);
+          notify(`${field === "photo" ? "Profile photo" : "Contact photo"} uploaded`);
+        };
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    } else {
+      // Native: show action sheet modal
+      setPhotoPickerModal(field);
+    }
+  }, [fChange, notify]);
+
+  const clearPhoto = useCallback((field: "photo" | "emergencyContactPhoto") => {
+    fChange(field, "");
+    notify("Photo removed");
+  }, [fChange, notify]);
+
   const openCreate = () => { setForm(EMPTY_FORM); setWizardStep(1); setModal("create"); };
   const openEdit = () => { setForm({ ...selEmp! }); setWizardStep(1); setModal("edit"); };
 
-  const wizStep = WIZARD_STEPS[wizardStep - 1];
+  // Stylesheet definition with theme tokens (O(1) theme cache responsive Style definitions)
+  const styles = useMemo(() => StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      borderRadius: radius,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+      ...shadows.sm
+    },
+    topbar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: spacing.base,
+      backgroundColor: colors.bg2,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      flexWrap: "wrap",
+      gap: spacing.tight
+    },
+    brandContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.tight
+    },
+    brandBadge: {
+      backgroundColor: colors.gold,
+      paddingVertical: 3,
+      paddingHorizontal: spacing.tight,
+      borderRadius: radiusXs,
+    },
+    brandBadgeText: {
+      color: colors.bgCard,
+      fontSize: 10,
+      fontWeight: "900",
+      letterSpacing: 0.8
+    },
+    brandName: {
+      fontSize: 14,
+      fontWeight: "800",
+      color: colors.textPrimary,
+      fontFamily: typography.fontTitle
+    },
+    statsContainer: {
+      flexDirection: "row",
+      backgroundColor: colors.bgCard,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radiusSm,
+      overflow: "hidden"
+    },
+    statItem: {
+      paddingVertical: 4,
+      paddingHorizontal: spacing.base,
+      alignItems: "center",
+      borderRightWidth: 1,
+      borderRightColor: colors.border
+    },
+    statNumber: {
+      fontSize: 15,
+      fontWeight: "800",
+      color: colors.textPrimary,
+      fontFamily: typography.fontMono
+    },
+    statLabel: {
+      fontSize: 8,
+      fontWeight: "700",
+      color: colors.textMuted,
+      textTransform: "uppercase",
+      marginTop: 2
+    },
+    body: {
+      flex: 1,
+      flexDirection: "row"
+    },
+    sidebar: {
+      width: 285,
+      borderRightWidth: 1,
+      borderRightColor: colors.border,
+      backgroundColor: colors.bg2,
+      height: "100%"
+    },
+    sidebarMobile: {
+      flex: 1,
+      backgroundColor: colors.bg2,
+      height: "100%"
+    },
+    sidebarHeader: {
+      padding: spacing.base,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: spacing.tight
+    },
+    searchContainer: {
+      backgroundColor: colors.bgCard,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      borderRadius: radiusSm,
+      paddingHorizontal: spacing.base,
+      paddingVertical: Platform.OS === "ios" ? 10 : 6,
+      flexDirection: "row",
+      alignItems: "center"
+    },
+    searchInput: {
+      flex: 1,
+      color: colors.textPrimary,
+      fontSize: 13,
+      padding: 0
+    },
+    filterContainer: {
+      flexDirection: "row",
+      gap: 6
+    },
+    filterChip: {
+      paddingVertical: 5,
+      paddingHorizontal: spacing.base,
+      borderRadius: 20,
+      borderWidth: 1,
+      backgroundColor: colors.bgCard,
+      borderColor: colors.border
+    },
+    filterChipActive: {
+      backgroundColor: colors.gold,
+      borderColor: colors.gold
+    },
+    filterChipText: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: colors.textSecondary
+    },
+    filterChipTextActive: {
+      color: colors.bgCard
+    },
+    sidebarToolbar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: spacing.base,
+      paddingVertical: spacing.tight,
+      backgroundColor: colors.bgCard,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border
+    },
+    actionBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.gold,
+      paddingVertical: 6,
+      paddingHorizontal: spacing.base,
+      borderRadius: radiusSm,
+      gap: 6
+    },
+    actionBtnText: {
+      color: colors.bgCard,
+      fontSize: 12,
+      fontWeight: "800"
+    },
+    actionBtnSec: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.bg2,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: 6,
+      paddingHorizontal: spacing.base,
+      borderRadius: radiusSm,
+      gap: 6
+    },
+    actionBtnSecText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "800"
+    },
+    actionBtnRuby: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.ruby,
+      paddingVertical: 6,
+      paddingHorizontal: spacing.base,
+      borderRadius: radiusSm,
+      gap: 6
+    },
+    actionBtnRubyText: {
+      color: colors.bgCard,
+      fontSize: 12,
+      fontWeight: "800"
+    },
+    empCountText: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: colors.textMuted,
+      fontFamily: typography.fontMono
+    },
+    employeeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: spacing.base,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: spacing.base,
+      position: "relative"
+    },
+    employeeRowActive: {
+      backgroundColor: colors.goldUltra
+    },
+    avatarInitialsCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: radiusSm,
+      alignItems: "center",
+      justifyContent: "center",
+      ...shadows.sm
+    },
+    avatarInitialsText: {
+      fontSize: 12,
+      fontWeight: "800",
+      fontFamily: typography.fontTitle
+    },
+    empStatusDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3
+    },
+    detailPane: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      height: "100%"
+    },
+    emptyState: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: spacing.xl,
+      gap: spacing.base
+    },
+    emptyStateIconBox: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: colors.bg2,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+      borderColor: colors.border,
+      borderStyle: "dashed"
+    },
+    detailHeader: {
+      paddingHorizontal: spacing.loose,
+      paddingTop: spacing.loose,
+      backgroundColor: colors.bg2,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border
+    },
+    detailHeaderMeta: {
+      flexDirection: "row",
+      gap: spacing.base,
+      alignItems: "flex-start",
+      marginBottom: spacing.base
+    },
+    detailBadgesRow: {
+      flexDirection: "row",
+      gap: 6,
+      flexWrap: "wrap",
+      marginTop: 6
+    },
+    pillBadge: {
+      paddingVertical: 2,
+      paddingHorizontal: 8,
+      borderRadius: 4,
+      borderWidth: 1,
+      fontSize: 9,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.5
+    },
+    detailTabContainer: {
+      flexDirection: "row",
+      marginTop: spacing.tight
+    },
+    detailTab: {
+      paddingVertical: spacing.base,
+      paddingHorizontal: spacing.loose,
+      position: "relative"
+    },
+    detailTabActive: {
+      backgroundColor: colors.goldSubtle
+    },
+    detailTabIndicator: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 3,
+      backgroundColor: colors.gold,
+      borderTopLeftRadius: 2,
+      borderTopRightRadius: 2
+    },
+    card: {
+      backgroundColor: colors.bgCard,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius,
+      padding: spacing.loose,
+      marginBottom: spacing.base,
+      ...shadows.sm
+    },
+    cardTitleRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: spacing.loose
+    },
+    cardTitle: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: colors.textSecondary,
+      textTransform: "uppercase",
+      letterSpacing: 1.2
+    },
+    gridCols: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      margin: -6
+    },
+    gridItem: {
+      padding: 6,
+      minWidth: 140,
+      flexGrow: 1
+    },
+    gridItem2x: {
+      padding: 6,
+      width: "100%"
+    },
+    fieldLabel: {
+      fontSize: 9,
+      fontWeight: "700",
+      color: colors.textMuted,
+      textTransform: "uppercase",
+      letterSpacing: 0.7,
+      marginBottom: 3
+    },
+    fieldValue: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary
+    },
+    fieldValueMuted: {
+      fontSize: 13,
+      color: colors.textMuted,
+      fontStyle: "italic"
+    },
+    fieldValueMono: {
+      fontSize: 12,
+      fontWeight: "600",
+      fontFamily: typography.fontMono,
+      color: colors.textPrimary
+    },
+    ratePillGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.tight,
+      marginTop: spacing.tight
+    },
+    ratePill: {
+      paddingVertical: spacing.tight,
+      paddingHorizontal: spacing.base,
+      borderRadius: radiusSm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg2,
+      alignItems: "center"
+    },
+    netBanner: {
+      backgroundColor: colors.emerald,
+      borderRadius: radiusSm,
+      padding: spacing.loose,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: spacing.base,
+      ...shadows.sm
+    },
+    netFormulaText: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.8)",
+      fontFamily: typography.fontMono,
+      marginTop: 2
+    },
+    netSplitText: {
+      fontSize: 10,
+      color: "rgba(255,255,255,0.7)",
+      marginTop: 4
+    },
+    netAmountText: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: "#FFFFFF",
+      fontFamily: typography.fontMono
+    },
+    ledgerTableHead: {
+      flexDirection: "row",
+      backgroundColor: colors.bg2,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      paddingVertical: spacing.tight
+    },
+    ledgerTableRow: {
+      flexDirection: "row",
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      paddingVertical: spacing.base,
+      alignItems: "center"
+    },
+    ledgerTableCol: {
+      flex: 1,
+      paddingHorizontal: 4,
+      fontSize: 11,
+      color: colors.textSecondary
+    },
+    ledgerTableColRight: {
+      flex: 1,
+      paddingHorizontal: 4,
+      fontSize: 11,
+      textAlign: "right",
+      fontFamily: typography.fontMono,
+      color: colors.textPrimary
+    },
+    modalBackground: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.6)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: spacing.loose
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 900,
+      backgroundColor: colors.bgCard,
+      borderRadius: radius,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.borderBright,
+      ...shadows.xl
+    },
+    modalCardHeader: {
+      paddingHorizontal: spacing.loose,
+      paddingVertical: spacing.base,
+      backgroundColor: colors.bg2,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center"
+    },
+    modalTitle: {
+      fontSize: 16,
+      fontWeight: "800",
+      color: colors.textPrimary
+    },
+    modalSub: {
+      fontSize: 11,
+      color: colors.textMuted,
+      marginTop: 2
+    },
+    modalFooter: {
+      padding: spacing.loose,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      gap: spacing.base,
+      backgroundColor: colors.bg2
+    },
+    inputFieldContainer: {
+      marginBottom: spacing.base
+    },
+    inputFieldLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      marginBottom: 4,
+      textTransform: "uppercase",
+      letterSpacing: 0.5
+    },
+    inputFieldBox: {
+      paddingVertical: Platform.OS === "ios" ? 10 : 8,
+      paddingHorizontal: spacing.base,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      borderRadius: radiusSm,
+      color: colors.textPrimary,
+      backgroundColor: colors.bgCard,
+      fontSize: 13
+    },
+    inputFieldBoxReadOnly: {
+      backgroundColor: colors.bg2,
+      color: colors.textMuted,
+      borderColor: colors.border
+    },
+    wizardStepItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: spacing.base,
+      paddingHorizontal: spacing.loose,
+      borderRadius: radiusSm,
+      marginBottom: 4,
+      gap: spacing.base
+    },
+    wizardStepBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.bg,
+      borderWidth: 1.5,
+      borderColor: colors.border
+    },
+    toastBox: {
+      position: "absolute",
+      top: spacing.loose,
+      right: spacing.loose,
+      paddingVertical: spacing.base,
+      paddingHorizontal: spacing.loose,
+      borderRadius: radiusSm,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.tight,
+      zIndex: 9999,
+      ...shadows.md
+    }
+  }), [colors, spacing, typography, shadows, radius, radiusSm, radiusXs, isDark]);
 
-  // ─── WIZARD FORM RENDERER ────────────────────────────────────────────────
-  const renderWizardForm = () => {
-    const idConfig = getCountryIdConfig(form.country);
-    const rgb = hexToRgb(idConfig.color);
+  // Dynamic colors matching status — uses data-driven color engine
+  const badgeStyle = useCallback((status: string) => {
+    const a = status === "active" || status === "paid"
+      ? salaryStatusAccent("paid", colors)
+      : status === "pending"
+      ? salaryStatusAccent("pending", colors)
+      : status === "processing"
+      ? salaryStatusAccent("processing", colors)
+      : salaryStatusAccent("inactive", colors);
+    return { backgroundColor: a.bg, color: a.fg, borderColor: a.border };
+  }, [colors]);
 
+  // ─── FORM RENDER FIELD HELPERS ─────────────────────────────────────────────
+  const renderTextInput = useCallback((label: string, field: keyof Employee, type: "text" | "number" | "email" | "date" = "text", required = false, placeholder = "") => {
     return (
-      <div className="wiz-body">
-        {/* ── LEFT SIDEBAR ── */}
-        <nav className="wiz-sidebar">
-          <div className="wiz-sidebar-hd"><span className="wiz-sidebar-hd-txt">Steps</span></div>
-          {WIZARD_STEPS.map(s => (
-            <div
-              key={s.id}
-              className={`wiz-step${wizardStep === s.id ? " active" : ""}${wizardStep > s.id ? " done" : ""}`}
-              style={{ "--wiz-accent": s.accent, "--wiz-accent-bg": s.accentBg, "--wiz-accent-rgb": s.accentRgb } as CSSProperties}
-              onClick={() => setWizardStep(s.id)}
-            >
-              <div className="wiz-step-num">
-                <div className="wiz-step-badge">
-                  {wizardStep > s.id ? "✓" : s.id}
-                </div>
-              </div>
-              <div className="wiz-step-info">
-                <div className="wiz-step-name">{s.label}</div>
-                <div className="wiz-step-desc">{s.desc}</div>
-              </div>
-            </div>
-          ))}
-        </nav>
+      <View style={styles.inputFieldContainer}>
+        <Text style={styles.inputFieldLabel}>
+          {label}{required && <Text style={{ color: colors.ruby }}> *</Text>}
+        </Text>
+        <TextInput
+          style={styles.inputFieldBox}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
+          keyboardType={type === "number" ? "numeric" : type === "email" ? "email-address" : "default"}
+          value={form[field] ? String(form[field]) : ""}
+          onChangeText={(txt) => {
+            const val = type === "number" ? (parseFloat(txt) || 0) : txt;
+            fChange(field, val);
+          }}
+        />
+      </View>
+    );
+  }, [form, fChange, styles, colors]);
 
-        {/* ── RIGHT CONTENT ── */}
-        <div className="wiz-content">
+  const renderTextAreaInput = useCallback((label: string, field: keyof Employee, placeholder = "") => {
+    return (
+      <View style={styles.inputFieldContainer}>
+        <Text style={styles.inputFieldLabel}>{label}</Text>
+        <TextInput
+          style={[styles.inputFieldBox, { height: 70, textAlignVertical: "top" }]}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          numberOfLines={3}
+          value={form[field] ? String(form[field]) : ""}
+          onChangeText={(txt) => fChange(field, txt)}
+        />
+      </View>
+    );
+  }, [form, fChange, styles, colors]);
 
-          {/* STEP 1: PERSONAL INFO */}
-          <div className={`wiz-panel${wizardStep === 1 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#B8860B", "--wiz-accent-bg": "#FFF8DC", "--wiz-accent-rgb": "184,134,11" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">👤</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Personal Information</div>
-                <div className="wiz-panel-step">Step 1 of 7 — Name, contact & demographics</div>
-              </div>
-            </div>
-            {/* Photo strip */}
-            <div className="wiz-photo-strip">
-              <label style={{ cursor: "pointer" }}>
-                <div className="wiz-photo-ring">
-                  {form.photo
-                    ? <img src={form.photo} alt="Employee" />
-                    : <span className="wiz-photo-ring-cam">📷</span>}
-                </div>
-                <input type="file" accept="image/*" style={{ display: "none" }} onChange={handlePhotoUpload("photo")} />
-              </label>
-              <div className="wiz-photo-meta">
-                <div className="wiz-photo-name">
-                  {[form.firstName, form.lastName].filter(Boolean).join(" ") || "New Employee"}
-                </div>
-                <div className="wiz-photo-sub">
-                  {form.designation || "Designation"} · {form.department || "Department"}
-                </div>
-              </div>
-              <label className="wiz-photo-btn">
-                📤 Upload Photo
-                <input type="file" accept="image/*" style={{ display: "none" }} onChange={handlePhotoUpload("photo")} />
-              </label>
-            </div>
-            <div className="wiz-fields">
-              <div className="wiz-sec"><span className="wiz-sec-label">Full Name</span><div className="wiz-sec-line" /></div>
-              <div className="fg3" style={{ marginBottom: 12 }}>
-                <F label="First Name" req name="firstName" value={form.firstName} onChange={fChange} />
-                <F label="Middle Name" name="middleName" value={form.middleName} onChange={fChange} />
-                <F label="Last Name" req name="lastName" value={form.lastName} onChange={fChange} />
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label">Contact</span><div className="wiz-sec-line" /></div>
-              <div className="fg3" style={{ marginBottom: 12 }}>
-                <F label="Email Address" req name="email" type="email" value={form.email} onChange={fChange} />
-                <F label="Phone Number" req name="phone" value={form.phone} placeholder="+65 9000 0000" onChange={fChange} />
-                <F label="Alt. Phone" name="alternativePhone" value={form.alternativePhone} placeholder="+65 9000 0001" onChange={fChange} />
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label">Demographics</span><div className="wiz-sec-line" /></div>
-              <div className="fg3" style={{ marginBottom: 12 }}>
-                <S label="Country" req name="country" value={form.country} options={COUNTRY_OPTIONS} onChange={fChange} />
-                <S label="Gender" req name="gender" value={form.gender} options={GENDERS} onChange={fChange} />
-                <S label="Nationality" req name="nationality" value={form.nationality} options={NATIONALITIES} onChange={fChange} />
-                <S label="Religion" name="religion" value={form.religion} options={RELIGIONS} onChange={fChange} />
-                <S label="Blood Group" name="bloodGroup" value={form.bloodGroup} options={BLOOD_GROUPS} onChange={fChange} />
-                <S label="Marital Status" name="maritalStatus" value={form.maritalStatus} options={MARITAL} onChange={fChange} />
-              </div>
-              <div className="fg2">
-                <F label="Date of Birth" name="dateOfBirth" value={form.dateOfBirth} type="date" onChange={fChange} />
-              </div>
-            </div>
-          </div>
+  // ─── OVERVIEW TAB RENDER ───────────────────────────────────────────────────
+  const renderOverview = (emp: Employee) => {
+    const latest = emp.salaryHistory?.at(-1);
+    if (!latest) return null;
+    const totalOT = latest.otNormalHours + latest.otSaturdayHours;
+    const excessOT = Math.max(0, totalOT - SG_OT_CAP);
+    return (
+      <View style={{ gap: spacing.base }}>
+        {/* Basic card */}
+        <View style={styles.card}>
+          <View style={styles.cardTitleRow}>
+            <Text style={styles.cardTitle}>Employee Summary</Text>
+            <View style={[styles.pillBadge, { backgroundColor: colors.bg2, borderColor: colors.border }]}>
+              <Text style={[styles.fieldValueMono, { color: colors.textSecondary }]}>{emp.id}</Text>
+            </View>
+          </View>
+          <View style={styles.gridCols}>
+            {[
+              ["Full name", fullName(emp)],
+              ["Department", emp.department],
+              ["Designation", emp.designation],
+              ["Employment type", emp.employmentType],
+              ["Company", emp.company],
+              ["Branch", emp.branch],
+              ["Reporting manager", emp.reportingManager || "—"],
+              ["Joining date", emp.joiningDate || "—"],
+              ["Confirmation date", emp.confirmationDate || "Pending"],
+              ["FIN / NRIC", emp.finNumber || "—"],
+              ["Work permit expiry", emp.workPermitExpiry || "—"],
+              ["Dorm type", emp.dormType || "—"]
+            ].map(([k, v]) => (
+              <View style={styles.gridItem} key={k}>
+                <Text style={styles.fieldLabel}>{k}</Text>
+                <Text style={!v || v === "—" || v === "Pending" ? styles.fieldValueMuted : styles.fieldValue}>{v}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={{ marginTop: spacing.base, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.base }}>
+            <Text style={styles.fieldLabel}>Pay Rate Configuration</Text>
+            <View style={styles.ratePillGrid}>
+              <View style={styles.ratePill}>
+                <Text style={styles.statLabel}>Working Hrs/Day</Text>
+                <Text style={styles.fieldValueMono}>{emp.workingHours}h</Text>
+              </View>
+              <View style={styles.ratePill}>
+                <Text style={styles.statLabel}>Normal Rate</Text>
+                <Text style={styles.fieldValueMono}>${emp.normalRate.toFixed(2)}/hr</Text>
+              </View>
+              <View style={styles.ratePill}>
+                <Text style={styles.statLabel}>OT Rate</Text>
+                <Text style={styles.fieldValueMono}>${emp.otRate.toFixed(3)}/hr</Text>
+              </View>
+              <View style={styles.ratePill}>
+                <Text style={styles.statLabel}>PH/Sunday Rate</Text>
+                <Text style={styles.fieldValueMono}>${emp.phSundayRate.toFixed(2)}/hr</Text>
+              </View>
+              {emp.monthlyAllowance > 0 && (
+                <View style={styles.ratePill}>
+                  <Text style={styles.statLabel}>Monthly Allowance</Text>
+                  <Text style={[styles.fieldValueMono, { color: colors.gold }]}>{fmtCurrency(emp.monthlyAllowance, emp.country)}</Text>
+                </View>
+              )}
+              {emp.housingDeduction > 0 && (
+                <View style={styles.ratePill}>
+                  <Text style={styles.statLabel}>Housing Deduction</Text>
+                  <Text style={[styles.fieldValueMono, { color: colors.ruby }]}>-{fmtCurrency(emp.housingDeduction, emp.country)}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
 
-          {/* STEP 2: IDENTITY DOCUMENTS */}
-          <div className={`wiz-panel${wizardStep === 2 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#1A5FA8", "--wiz-accent-bg": "#EBF3FF", "--wiz-accent-rgb": "26,95,168" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">🪪</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Identity Documents</div>
-                <div className="wiz-panel-step">Step 2 of 7 — Regulatory & Compliance Fields</div>
-              </div>
-            </div>
-            <div className="wiz-fields">
-              {(() => {
-                return (
-                  <div className="country-id-section"
-                    style={{ "--id-color": idConfig.color, "--id-color-rgb": rgb } as CSSProperties}>
-                    <div className="country-id-header">
-                      <div className="country-id-badge">{idConfig.badge}</div>
-                      <span style={{ fontSize: 9, color: "var(--c-text3)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px" }}>Regulatory ID Fields</span>
-                    </div>
-                    <div className="country-id-body">
-                      {idConfig.fields.map((field: any) => (
-                        <div key={field.key} className="fgrp">
-                          <label style={{ color: "var(--c-text3)", fontSize: 10, fontWeight: 700 }}>
-                            {field.label}{field.required && <span style={{ color: "var(--c-red)" }}> *</span>}
-                          </label>
-                          <input
-                            type="text" name={field.key}
-                            value={(form as any)[field.key] || ""} placeholder={field.placeholder}
-                            onChange={fChange}
-                            style={{ padding: "8px 10px", border: "1.5px solid var(--c-border)", background: "#FFFFFF", color: "var(--c-text)", fontSize: "12.5px", fontFamily: "var(--font)", outline: "none", borderRadius: "8px", transition: "0.15s" }}
-                            onFocus={e => { e.target.style.borderColor = idConfig.color; e.target.style.boxShadow = `0 0 0 3px ${idConfig.color}20`; }}
-                            onBlur={e => { e.target.style.borderColor = ""; e.target.style.boxShadow = ""; }}
-                          />
-                          {field.hint && <div className="field-hint"><span>ℹ</span>{field.hint}</div>}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
+        {/* Current Month card */}
+        <View style={styles.card}>
+          <View style={styles.cardTitleRow}>
+            <Text style={styles.cardTitle}>Current Month — {MONTHS[latest.month]} {latest.year}</Text>
+            <View style={[styles.pillBadge, badgeStyle(latest.status)]}>
+              <Text style={{ fontSize: 9, fontWeight: "800", color: badgeStyle(latest.status).color }}>{latest.status}</Text>
+            </View>
+          </View>
+          <View style={[styles.netBanner, { backgroundColor: netPayColor(latest.net, colors) }]}>
+            <View>
+              <Text style={{ fontSize: 10, fontWeight: "700", color: "#FFFFFF", opacity: 0.85, textTransform: "uppercase" }}>Net Payable This Month</Text>
+              <Text style={{ fontSize: 10, color: "#FFFFFF", opacity: 0.7, marginTop: 2 }}>Bank: {emp.bankAccount || "—"}</Text>
+              <Text style={styles.netFormulaText}>1st Half: {fmtCurrency(latest.firstHalf, emp.country)} · 2nd Half: {fmtCurrency(latest.secondHalf, emp.country)}</Text>
+            </View>
+            <View style={{ alignItems: "flex-end" }}>
+              <Text style={styles.netAmountText}>{fmtCurrency(latest.net, emp.country)}</Text>
+              {latest.paymentDate && (
+                <Text style={{ fontSize: 9, color: "#FFFFFF", opacity: 0.7, marginTop: 4 }}>Paid: {latest.paymentDate}</Text>
+              )}
+            </View>
+          </View>
+          <Text style={styles.fieldLabel}>Work Hours Summary</Text>
+          <View style={[styles.ratePillGrid, { marginBottom: spacing.base }]}>
+            <View style={styles.ratePill}>
+              <Text style={styles.statLabel}>Working Days</Text>
+              <Text style={styles.fieldValueMono}>{latest.workingDays}</Text>
+              <Text style={{ fontSize: 8, color: colors.textMuted }}>Sat: {latest.totalSaturdays}</Text>
+            </View>
+            <View style={styles.ratePill}>
+              <Text style={styles.statLabel}>Normal Hrs</Text>
+              <Text style={styles.fieldValueMono}>{latest.normalWorkingHours}</Text>
+              <Text style={{ fontSize: 8, color: colors.textMuted }}>{latest.workingDays}d × {emp.workingHours}h</Text>
+            </View>
+            <View style={styles.ratePill}>
+              <Text style={styles.statLabel}>OT Normal</Text>
+              <Text style={styles.fieldValueMono}>{latest.otNormalHours}</Text>
+              <Text style={{ fontSize: 8, color: colors.textMuted }}>@ ${emp.otRate.toFixed(3)}/hr</Text>
+            </View>
+            <View style={styles.ratePill}>
+              <Text style={styles.statLabel}>OT Saturday</Text>
+              <Text style={styles.fieldValueMono}>{latest.otSaturdayHours}</Text>
+              <Text style={{ fontSize: 8, color: colors.textMuted }}>@ ${emp.otRate.toFixed(3)}/hr</Text>
+            </View>
+            <View style={styles.ratePill}>
+              <Text style={styles.statLabel}>Total OT Hrs</Text>
+              <Text style={[styles.fieldValueMono, { color: otHoursColor(totalOT, colors) }]}>{totalOT}</Text>
+              <Text style={{ fontSize: 8, color: colors.textMuted }}>Cap: {SG_OT_CAP}h (MOM)</Text>
+            </View>
+            <View style={styles.ratePill}>
+              <Text style={styles.statLabel}>Sun/PH Hrs</Text>
+              <Text style={styles.fieldValueMono}>{latest.sundayPhHours}</Text>
+              <Text style={{ fontSize: 8, color: colors.textMuted }}>@ ${emp.phSundayRate.toFixed(2)}/hr</Text>
+            </View>
+          </View>
 
-          {/* STEP 3: ORGANISATION */}
-          <div className={`wiz-panel${wizardStep === 3 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#6B3FA0", "--wiz-accent-bg": "#F3EEFF", "--wiz-accent-rgb": "107,63,160" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">🏢</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Organisational Placement</div>
-                <div className="wiz-panel-step">Step 3 of 7 — Company, Department & Role</div>
-              </div>
-            </div>
-            <div className="wiz-fields">
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#6B3FA0" }}>Company Structure</span><div className="wiz-sec-line" /></div>
-              <div className="fg3" style={{ marginBottom: 12 }}>
-                <S label="Company" req name="company" value={form.company} options={COMPANIES} onChange={fChange} />
-                <S label="Sister Company" name="sisterCompany" value={form.sisterCompany} options={SISTER_COMPANIES} onChange={fChange} />
-                <S label="Branch" req name="branch" value={form.branch} options={BRANCHES} onChange={fChange} />
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#6B3FA0" }}>Role & Employment</span><div className="wiz-sec-line" /></div>
-              <div className="fg3" style={{ marginBottom: 12 }}>
-                <S label="Department" req name="department" value={form.department} options={DEPARTMENTS} onChange={fChange} />
-                <S label="Designation" req name="designation" value={form.designation} options={DESIGNATIONS} onChange={fChange} />
-                <S label="Employment Type" req name="employmentType" value={form.employmentType} options={EMP_TYPES} onChange={fChange} />
-                <S label="Reporting Manager" name="reportingManager" value={form.reportingManager} options={MANAGERS} onChange={fChange} />
-                <S label="Project" name="project" value={form.project} options={PROJECTS} onChange={fChange} />
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#6B3FA0" }}>Dates & Shift</span><div className="wiz-sec-line" /></div>
-              <div className="fg4">
-                <F label="Joining Date" name="joiningDate" value={form.joiningDate} type="date" onChange={fChange} />
-                <F label="Confirmation Date" name="confirmationDate" value={form.confirmationDate} type="date" onChange={fChange} />
-                <S label="Dorm / Meal Type" name="dormType" value={form.dormType} options={[{ value: "D", label: "D — Dormitory" }, { value: "N", label: "N — No Dorm" }]} onChange={fChange} />
-                <S label="Night Shift" name="nightShift" value={form.nightShift} options={[{ value: "N", label: "N — No" }, { value: "Y", label: "Y — Yes" }]} onChange={fChange} />
-              </div>
-            </div>
-          </div>
+          {excessOT > 0 && (
+            <View style={{ backgroundColor: colors.violetGlow, borderWidth: 1, borderColor: colors.borderActive, borderRadius: radiusXs, padding: spacing.base, marginBottom: spacing.base }}>
+              <Text style={{ fontSize: 10, fontWeight: "800", color: colors.violet, textTransform: "uppercase" }}>⚠️ OT Cap Exceeded (MOM S.38 — 72hr/month limit)</Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}><Text style={{ fontSize: 11, color: colors.textSecondary }}>Capped OT Hours (paid)</Text><Text style={styles.fieldValueMono}>{SG_OT_CAP}h</Text></View>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}><Text style={{ fontSize: 11, color: colors.textSecondary }}>Excess OT Hours</Text><Text style={[styles.fieldValueMono, { color: colors.amber }]}>{excessOT}h</Text></View>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 2 }}><Text style={{ fontSize: 11, color: colors.textSecondary }}>Excess OT Pay</Text><Text style={[styles.fieldValueMono, { color: colors.amber }]}>{fmtCurrency(latest.earningHeads.excessOTPay, emp.country)}</Text></View>
+            </View>
+          )}
 
-          {/* STEP 4: PAY RATE */}
-          <div className={`wiz-panel${wizardStep === 4 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#1A7A4A", "--wiz-accent-bg": "#EDFAF3", "--wiz-accent-rgb": "26,122,74" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">💰</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Pay Rate Configuration</div>
-                <div className="wiz-panel-step">Step 4 of 7 — Hourly Rates, Allowances & Deductions</div>
-              </div>
-            </div>
-            <div className="wiz-fields">
-              {/* Live pay preview */}
-              <div className="pay-calc-strip">
-                <div className="pay-calc-item">
-                  <div className="pay-calc-label">Daily Pay</div>
-                  <div className="pay-calc-val">${(form.workingHours * form.normalRate).toFixed(2)}</div>
-                </div>
-                <div className="pay-calc-divider" />
-                <div className="pay-calc-item">
-                  <div className="pay-calc-label">OT Rate</div>
-                  <div className="pay-calc-val">${(form.otRate || 0).toFixed(3)}/hr</div>
-                </div>
-                <div className="pay-calc-divider" />
-                <div className="pay-calc-item">
-                  <div className="pay-calc-label">PH/Sun Rate</div>
-                  <div className="pay-calc-val">${(form.phSundayRate || 0).toFixed(2)}/hr</div>
-                </div>
-                <div className="pay-calc-divider" />
-                <div className="pay-calc-item">
-                  <div className="pay-calc-label">Est. Monthly Base</div>
-                  <div className="pay-calc-val">SGD {fmtNum(payProj.basicPay)}</div>
-                </div>
-                <div className="pay-calc-divider" />
-                <div className="pay-calc-item">
-                  <div className="pay-calc-label">Est. Net</div>
-                  <div className="pay-calc-val" style={{ color: payProj.net < 0 ? "var(--c-red)" : "var(--c-green)" }}>
-                    SGD {fmtNum(payProj.net)}
-                  </div>
-                </div>
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#1A7A4A" }}>Hourly Rates & Shift</span><div className="wiz-sec-line" /></div>
-              <div className="hr-rate-grid" style={{ marginBottom: 12 }}>
-                <F label="Working Hrs/Day" req name="workingHours" type="number" value={form.workingHours} placeholder="8" onChange={fChange} />
-                <F label="Normal Rate ($/hr)" req name="normalRate" type="number" value={form.normalRate} placeholder="19.00" onChange={fChange} />
-                <div className="fgrp">
-                  <label>Rate($/day)</label>
-                  <input
-                    type="number"
-                    value={form.workingHours && form.normalRate ? +((form.workingHours * form.normalRate).toFixed(2)) : ""}
-                    placeholder="0.00"
-                    readOnly
-                    className="rate-day-input"
-                  />
-                </div>
-                <F label="OT Rate ($/hr)" req name="otRate" type="number" value={form.otRate} placeholder="3.56" onChange={fChange} />
-                <F label="PH/Sun Rate ($/hr)" req name="phSundayRate" type="number" value={form.phSundayRate} placeholder="4.75" onChange={fChange} />
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#1A7A4A" }}>Monthly Fixed Allowances</span><div className="wiz-sec-line" /></div>
-              <div className="fg3" style={{ marginBottom: 12 }}>
-                <F label="Monthly Allowance" name="monthlyAllowance" type="number" value={form.monthlyAllowance} placeholder="0.00" onChange={fChange} />
-                <F label="General Allowance" name="generalAllowance" type="number" value={form.generalAllowance} placeholder="0.00" onChange={fChange} />
-                <F label="Transport Allowance" name="transportAllowance" type="number" value={form.transportAllowance} placeholder="0.00" onChange={fChange} />
-                <F label="Performance Allowance" name="performanceAllowance" type="number" value={form.performanceAllowance} placeholder="0.00" onChange={fChange} />
-                <F label="Travel Allowance" name="travelAllowance" type="number" value={form.travelAllowance} placeholder="0.00" onChange={fChange} />
-                <F label="Back Pay (+)" name="backPayPlus" type="number" value={form.backPayPlus} placeholder="0.00" onChange={fChange} />
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#C0392B" }}>Monthly Fixed Deductions</span><div className="wiz-sec-line" /></div>
-              <div className="fg3">
-                <F label="Housing Deduction" name="housingDeduction" type="number" value={form.housingDeduction} placeholder="0.00" onChange={fChange} />
-                <F label="Other Deduction" name="otherDeduction" type="number" value={form.otherDeduction} placeholder="0.00" onChange={fChange} />
-                <F label="Dorm/Site Deduction" name="dormSiteDeduction" type="number" value={form.dormSiteDeduction} placeholder="0.00" onChange={fChange} />
-                <F label="Transport Deduction" name="transportDeduction" type="number" value={form.transportDeduction} placeholder="0.00" onChange={fChange} />
-                <F label="Course Deduction" name="courseDeduction" type="number" value={form.courseDeduction} placeholder="0.00" onChange={fChange} />
-                <F label="Food Deduction" name="foodDeduction" type="number" value={form.foodDeduction} placeholder="0.00" onChange={fChange} />
-              </div>
-            </div>
-          </div>
+          <Text style={styles.fieldLabel}>Head-wise Breakdown</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.base, marginTop: spacing.tight }}>
+            <View style={{ flex: 1, minWidth: 240, borderWidth: 1, borderColor: colors.border, borderRadius: radiusSm, padding: spacing.base, backgroundColor: colors.bg2 }}>
+              <Text style={{ fontSize: 10, fontWeight: "800", color: colors.emerald, marginBottom: 8 }}>💹 Earnings</Text>
+              {[
+                ["Basic Pay", latest.earningHeads.basicPay],
+                ["OT Normal Pay", latest.earningHeads.otNormalPay],
+                ["OT Saturday Pay", latest.earningHeads.otSaturdayPay],
+                ["OT Incentive (0.5x)", latest.earningHeads.otIncentiveAllowance],
+                ["Sunday/PH Pay", latest.earningHeads.sundayPhPay],
+                ["Excess OT Pay", latest.earningHeads.excessOTPay],
+                ["MC Pay", latest.earningHeads.mcPay],
+                ["Prorated Allowance", latest.earningHeads.proratedAllowance]
+              ].map(([lbl, val]) => (val as number) > 0 ? (
+                <View key={lbl as string} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>{lbl}</Text>
+                  <Text style={[styles.fieldValueMono, { color: colors.emerald }]}>+{fmtCurrency(val as number, emp.country)}</Text>
+                </View>
+              ) : null)}
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 8, paddingTop: 8, borderTopWidth: 1.5, borderTopColor: colors.border }}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.emerald }}>Gross Total</Text>
+                <Text style={[styles.fieldValueMono, { color: colors.emerald, fontWeight: "800" }]}>{fmtCurrency(latest.gross, emp.country)}</Text>
+              </View>
+            </View>
 
-          {/* STEP 5: BANKING */}
-          <div className={`wiz-panel${wizardStep === 5 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#0B7DA0", "--wiz-accent-bg": "#E8F7FD", "--wiz-accent-rgb": "11,125,160" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">🏦</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Banking Details</div>
-                <div className="wiz-panel-step">Step 5 of 7 — Salary Disbursement Account</div>
-              </div>
-            </div>
-            <div className="wiz-fields">
-              <div className="wiz-info-box" style={{ "--wiz-accent-bg": "var(--c-cyan-bg)", "--wiz-accent-rgb": "11,125,160" } as CSSProperties}>
-                <span className="wiz-info-icon">🔒</span>
-                <span className="wiz-info-text" style={{ color: "var(--c-cyan)" }}>
-                  Banking details are stored securely. Account must be in the employee's name. Salary disbursed on the 7th of each month.
-                </span>
-              </div>
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#0B7DA0" }}>Bank Account</span><div className="wiz-sec-line" /></div>
-              <div className="fg3">
-                <S label="Bank Name" name="bankName" value={form.bankName} options={BANKS} onChange={fChange} />
-                <F label="Account Number" name="bankAccount" value={form.bankAccount} placeholder="DBS 448-07055-7" onChange={fChange} />
-                <F label="Bank Branch" name="bankBranch" value={form.bankBranch} placeholder="Branch name" onChange={fChange} />
-              </div>
-            </div>
-          </div>
+            <View style={{ flex: 1, minWidth: 240, borderWidth: 1, borderColor: colors.border, borderRadius: radiusSm, padding: spacing.base, backgroundColor: colors.bg2 }}>
+              <Text style={{ fontSize: 10, fontWeight: "800", color: colors.ruby, marginBottom: 8 }}>📉 Deductions</Text>
+              {[
+                ["Prorated Housing", latest.deductionHeads.proratedHousingDeduction],
+                ["Prorated Others", latest.deductionHeads.proratedOtherDeduction],
+                ["Transport Deduction", latest.earningHeads.allowances.transportDeduction],
+                ["Course Deduction", latest.earningHeads.allowances.courseDeduction],
+                ["Dorm/Site Deduction", latest.earningHeads.allowances.dormSiteDeduction],
+                ["Back Pay (-)", latest.earningHeads.allowances.backPayMinus],
+                ["Food Deduction", latest.earningHeads.allowances.foodDeduction],
+                ["Loan Deduction", latest.deductionHeads.loanDeduction],
+                ["CPF Employee", latest.deductionHeads.cpfEmployee],
+                ["CPF Employer", latest.deductionHeads.cpfEmployer],
+                ["Advance Recovery", latest.deductionHeads.advanceRecovery]
+              ].map(([lbl, val]) => (val as number) > 0 ? (
+                <View key={lbl as string} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>{lbl}</Text>
+                  <Text style={[styles.fieldValueMono, { color: colors.ruby }]}>-{fmtCurrency(val as number, emp.country)}</Text>
+                </View>
+              ) : null)}
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 8, paddingTop: 8, borderTopWidth: 1.5, borderTopColor: colors.border }}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ruby }}>Total Deductions</Text>
+                <Text style={[styles.fieldValueMono, { color: colors.ruby, fontWeight: "800" }]}>-{fmtCurrency(latest.totalDeductions, emp.country)}</Text>
+              </View>
+            </View>
+          </View>
 
-          {/* STEP 6: EMERGENCY */}
-          <div className={`wiz-panel${wizardStep === 6 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#C0392B", "--wiz-accent-bg": "#FEF2F2", "--wiz-accent-rgb": "192,57,43" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">🆘</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Emergency Contact</div>
-                <div className="wiz-panel-step">Step 6 of 7 — Next-of-Kin & Emergency Details</div>
-              </div>
-            </div>
-            <div className="wiz-fields">
-              <div className="wiz-info-box" style={{ "--wiz-accent-bg": "#FEF2F2", "--wiz-accent-rgb": "192,57,43" } as CSSProperties}>
-                <span className="wiz-info-icon">🆘</span>
-                <span className="wiz-info-text" style={{ color: "var(--c-red)" }}>
-                  This information is used only in emergencies and is kept strictly confidential.
-                </span>
-              </div>
-              {/* Contact photo + fields */}
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 16, marginBottom: 14 }}>
-                <div>
-                  <label style={{ cursor: "pointer" }}>
-                    <div style={{ width: 60, height: 60, border: "2px solid rgba(192,57,43,0.4)", background: "var(--c-red-bg)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", cursor: "pointer" }}>
-                      {form.emergencyContactPhoto
-                        ? <img src={form.emergencyContactPhoto} alt="Contact" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        : <span style={{ fontSize: 22 }}>📷</span>}
-                    </div>
-                    <input type="file" accept="image/*" style={{ display: "none" }} onChange={handlePhotoUpload("emergencyContactPhoto")} />
-                  </label>
-                  <div style={{ fontSize: 9, fontWeight: 700, color: "var(--c-text3)", textAlign: "center", marginTop: 5, textTransform: "uppercase", letterSpacing: "0.5px" }}>Contact Photo</div>
-                </div>
-                <div className="fg3" style={{ flex: 1 }}>
-                  <F label="Contact Name" name="emergencyContactName" value={form.emergencyContactName} onChange={fChange} />
-                  <F label="Contact Phone" name="emergencyContactPhone" value={form.emergencyContactPhone} placeholder="+880 1700 000000" onChange={fChange} />
-                  <S label="Relationship" name="emergencyContactRelation" value={form.emergencyContactRelation} options={RELATIONS} onChange={fChange} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* STEP 7: ADDRESS */}
-          <div className={`wiz-panel${wizardStep === 7 ? " active" : ""}`}
-            style={{ "--wiz-accent": "#B7691A", "--wiz-accent-bg": "#FFF7ED", "--wiz-accent-rgb": "183,105,26" } as CSSProperties}>
-            <div className="wiz-panel-head">
-              <div className="wiz-panel-icon">📍</div>
-              <div className="wiz-panel-info">
-                <div className="wiz-panel-name">Address Information</div>
-                <div className="wiz-panel-step">Step 7 of 7 — Present & Permanent Addresses</div>
-              </div>
-            </div>
-            <div className="wiz-fields">
-              <div className="wiz-sec"><span className="wiz-sec-label" style={{ color: "#B7691A" }}>Addresses</span><div className="wiz-sec-line" /></div>
-              <div className="fg2" style={{ marginBottom: 14 }}>
-                <div className="fgrp">
-                  <label>Present Address</label>
-                  <textarea name="presentAddress" value={form.presentAddress} rows={3} onChange={fChange} placeholder={"Block / Unit, Street,\nCity, Postal Code, Country"} />
-                </div>
-                <div className="fgrp">
-                  <label>Permanent Address</label>
-                  <textarea name="permanentAddress" value={form.permanentAddress} rows={3} onChange={fChange} placeholder={"Block / Unit, Street,\nCity, Postal Code, Country"} />
-                </div>
-              </div>
-              {/* Registration summary */}
-              <div style={{ background: "var(--c-amber-bg)", border: "1px solid rgba(183,105,26,0.22)", padding: "14px 16px" }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: "#B7691A", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 10 }}>
-                  Registration Summary
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-                  {[
-                    ["👤 Personal", [form.firstName, form.lastName].filter(Boolean).join(" ") || "—"],
-                    ["🪪 Identity", form.finNumber || "FIN not entered"],
-                    ["🏢 Organisation", form.company ? `${form.designation} · ${form.department}` : "—"],
-                    ["💰 Pay Rate", form.normalRate ? `$${form.normalRate}/hr · $${form.otRate}/hr OT` : "—"],
-                    ["🏦 Banking", form.bankName || "—"],
-                    ["🆘 Emergency", form.emergencyContactName || "—"],
-                  ].map(([k, v]) => (
-                    <div key={k as string} style={{ fontSize: 11, color: "var(--c-text2)" }}>
-                      <span style={{ fontWeight: 700 }}>{k}</span>
-                      <span style={{ color: "var(--c-text3)", marginLeft: 5 }}>— {v}</span>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(183,105,26,0.2)", fontSize: 11, color: "var(--c-text3)" }}>
-                  ✅ Review all steps, then click <strong style={{ color: "#B7691A" }}>
-                    {modal === "create" ? "Register Employee" : "Save Changes"}
-                  </strong> to confirm.
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>{/* /wiz-content */}
-      </div>
+        </View>
+      </View>
     );
   };
 
-  // ─── SALARY FORM ─────────────────────────────────────────────────────────
+  // ─── PERSONAL TAB RENDER ───────────────────────────────────────────────────
+  const renderPersonal = (emp: Employee) => (
+    <View style={styles.card}>
+      <Text style={[styles.cardTitle, { marginBottom: spacing.base }]}>Personal & Contact Info</Text>
+      <View style={styles.gridCols}>
+        {[
+          ["Email Address", emp.email],
+          ["Phone Number", emp.phone],
+          ["Alt. Phone", emp.alternativePhone || "—"],
+          ["Gender", emp.gender || "—"],
+          ["Religion", emp.religion || "—"],
+          ["Nationality", emp.nationality || "—"],
+          ["Blood group", emp.bloodGroup || "—"],
+          ["Marital status", emp.maritalStatus || "—"],
+          ["Date of birth", emp.dateOfBirth || "—"],
+          ["FIN / NRIC", emp.finNumber || "—"],
+          ["Passport", emp.passportNumber || "—"],
+          ["WP Expiry", emp.workPermitExpiry || "—"],
+          ["Emergency contact", emp.emergencyContactName || "—"],
+          ["Emergency phone", emp.emergencyContactPhone || "—"],
+          ["Relation", emp.emergencyContactRelation || "—"],
+          ["Bank Name", emp.bankName || "—"],
+          ["Bank Account", emp.bankAccount || "—"],
+          ["Bank branch", emp.bankBranch || "—"]
+        ].map(([k, v]) => (
+          <View style={styles.gridItem} key={k}>
+            <Text style={styles.fieldLabel}>{k}</Text>
+            <Text style={v === "—" ? styles.fieldValueMuted : styles.fieldValue}>{v}</Text>
+          </View>
+        ))}
+        <View style={styles.gridItem2x}>
+          <Text style={styles.fieldLabel}>Present address</Text>
+          <Text style={!emp.presentAddress ? styles.fieldValueMuted : styles.fieldValue}>{emp.presentAddress || "—"}</Text>
+        </View>
+        <View style={styles.gridItem2x}>
+          <Text style={styles.fieldLabel}>Permanent address</Text>
+          <Text style={!emp.permanentAddress ? styles.fieldValueMuted : styles.fieldValue}>{emp.permanentAddress || "—"}</Text>
+        </View>
+      </View>
+    </View>
+  );
+
+  // ─── EMPLOYMENT TAB RENDER ─────────────────────────────────────────────────
+  const renderEmployment = (emp: Employee) => (
+    <View style={styles.card}>
+      <Text style={[styles.cardTitle, { marginBottom: spacing.base }]}>Employment & Rates</Text>
+      <View style={styles.gridCols}>
+        {[
+          ["Company", emp.company],
+          ["Branch", emp.branch],
+          ["Department", emp.department],
+          ["Designation", emp.designation],
+          ["Employment type", emp.employmentType],
+          ["Reporting manager", emp.reportingManager || "—"],
+          ["Joining date", emp.joiningDate || "—"],
+          ["Confirmation date", emp.confirmationDate || "Pending"],
+          ["Dorm type (M/D)", emp.dormType || "—"],
+          ["Night shift (N/S)", emp.nightShift || "—"]
+        ].map(([k, v]) => (
+          <View style={styles.gridItem} key={k}>
+            <Text style={styles.fieldLabel}>{k}</Text>
+            <Text style={styles.fieldValue}>{v}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={{ marginTop: spacing.loose, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.base }}>
+        <Text style={styles.fieldLabel}>Pay Rate & Allowance Configuration</Text>
+        <View style={styles.ratePillGrid}>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>Working Hrs/Day</Text>
+            <Text style={styles.fieldValueMono}>{emp.workingHours}h</Text>
+          </View>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>Normal Rate</Text>
+            <Text style={styles.fieldValueMono}>${emp.normalRate.toFixed(2)}/hr</Text>
+          </View>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>OT Rate</Text>
+            <Text style={styles.fieldValueMono}>${emp.otRate.toFixed(3)}/hr</Text>
+          </View>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>PH/Sunday Rate</Text>
+            <Text style={styles.fieldValueMono}>${emp.phSundayRate.toFixed(2)}/hr</Text>
+          </View>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>Monthly Allowance</Text>
+            <Text style={[styles.fieldValueMono, { color: colors.teal }]}>{fmtCurrency(emp.monthlyAllowance, emp.country)}</Text>
+          </View>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>Housing Deduction</Text>
+            <Text style={[styles.fieldValueMono, { color: colors.ruby }]}>-{fmtCurrency(emp.housingDeduction, emp.country)}</Text>
+          </View>
+          <View style={styles.ratePill}>
+            <Text style={styles.statLabel}>Other Deduction</Text>
+            <Text style={[styles.fieldValueMono, { color: colors.ruby }]}>-{fmtCurrency(emp.otherDeduction, emp.country)}</Text>
+          </View>
+        </View>
+        <View style={{ marginTop: spacing.base, padding: spacing.base, borderRadius: radiusSm, backgroundColor: colors.sapphireGlow, borderWidth: 1, borderColor: "rgba(37,99,235,0.2)" }}>
+          <Text style={{ fontSize: 11, color: colors.textSecondary, lineHeight: 1.5 }}>
+            📌 <Text style={{ fontWeight: "700" }}>Singapore MOM Compliant</Text>: OT Cap of 72h/month (Employment Act S.38) · SDL contribution is 0.25% of gross · CPF is auto-calculated based on nationality and age bounds.
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+
+  // ─── SALARY TAB RENDER — delegated to SalaryTab component (fixes hooks-in-function violation) ────
+  // renderSalary was a plain function calling useCursorPagination inside it, which caused
+  // "Rendered more hooks than during the previous render" when the tab changed.
+  // Solution: use <SalaryTab> (defined outside StaffEntry) so hooks are always called unconditionally.
+
+  // ─── SALARY PROCESSING SHEET MODAL CONTENT ──────────────────────────────────
   const renderSalaryForm = () => {
     if (!selEmp) return null;
-    const config = COUNTRIES[selEmp.country || "SG"] || COUNTRIES["SG"];
+    const config = COUNTRIES[selEmp.country || "SG"] || COUNTRIES.SG;
     const statLabel = config.statLabel || "Stat.";
-    const fmt = (n: number) => fmtCurrency(n, selEmp.country || "SG");
     const totalOT = salaryForm.otNormal + salaryForm.otSaturday;
     const otCapped = Math.min(totalOT, SG_OT_CAP);
     const excessOT = Math.max(0, totalOT - SG_OT_CAP);
-    const calc = calcSalary(selEmp,
+
+    const calc = calcSalary(
+      selEmp,
       salaryForm.workingDays, salaryForm.totalWorkdays, salaryForm.saturdays,
       salaryForm.otNormal, salaryForm.otSaturday, salaryForm.sundayPh, salaryForm.mcDays,
       salaryForm.generalAllowance, salaryForm.transportAllowance, salaryForm.backPayPlus,
@@ -1236,719 +1757,971 @@ export default function StaffEntry() {
       salaryForm.backPayMinus, salaryForm.foodDeduction, salaryForm.loanDeduction,
       salaryForm.cpfEmployee, salaryForm.cpfEmployer, salaryForm.advanceRecovery
     );
-    const maxEarn = Math.max(calc.earningHeads.basicPay, calc.earningHeads.otNormalPay, calc.earningHeads.otSaturdayPay, calc.earningHeads.sundayPhPay, calc.earningHeads.otIncentiveAllowance, calc.earningHeads.excessOTPay, calc.earningHeads.mcPay, calc.earningHeads.proratedAllowance, calc.earningHeads.allowances.generalAllowance, calc.earningHeads.allowances.transportAllowance, calc.earningHeads.allowances.backPayPlus, calc.earningHeads.allowances.performanceAllowance, calc.earningHeads.allowances.travelAllowance, 1);
-    const maxDed = Math.max(calc.deductionHeads.proratedHousingDeduction, calc.deductionHeads.proratedOtherDeduction, calc.deductionHeads.generalDeductions, calc.deductionHeads.loanDeduction, calc.deductionHeads.cpfEmployee, calc.deductionHeads.cpfEmployer, calc.deductionHeads.advanceRecovery, 1);
 
-    const EarnRow = ({ icon, cls, label, val }: { icon: string; cls: string; label: string; val: number }) => val <= 0 ? null : (
-      <div className="hw-row">
-        <div className="hw-row-label"><div className={`hw-row-icon ${cls}`}>{icon}</div><span>{label}</span></div>
-        <div className="hw-bar-wrap"><div className={`hw-bar ${cls}`} style={{ width: `${Math.min(100, (val / maxEarn) * 100)}%` }} /></div>
-        <div className={`hw-val ${cls}`}>+{fmt(val)}</div>
-      </div>
-    );
-    const DedRow = ({ icon, cls, label, val }: { icon: string; cls: string; label: string; val: number }) => val <= 0 ? null : (
-      <div className="hw-row">
-        <div className="hw-row-label"><div className={`hw-row-icon ${cls}`}>{icon}</div><span>{label}</span></div>
-        <div className="hw-bar-wrap"><div className={`hw-bar ${cls}`} style={{ width: `${Math.min(100, (val / maxDed) * 100)}%` }} /></div>
-        <div className={`hw-val ${cls}`}>−{fmt(val)}</div>
-      </div>
-    );
+    const isOTExceeded = excessOT > 0;
 
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        <div className="live-banner">
-          <div className="lb-title"><span>⚡</span> Live Payroll Preview — {config.flag} {config.currency} <span style={{ marginLeft: "auto", fontSize: 9, opacity: 0.7 }}>Updates instantly as you type</span></div>
-          <div className="lb-grid">
-            <div className="lb-item"><div className="lb-val">{fmt(calc.gross)}</div><div className="lb-lbl">Gross Pay</div></div>
-            <div className="lb-item"><div className="lb-val red">−{fmt(calc.totalDeductions)}</div><div className="lb-lbl">Total Deductions</div></div>
-            <div className="lb-item"><div className="lb-val gold">{fmt(calc.net)}</div><div className="lb-lbl">Net Payable</div></div>
-            <div className="lb-item"><div className="lb-val blue">{fmt(calc.deductionHeads.cpfEmployee)}</div><div className="lb-lbl">{statLabel} Employee</div></div>
-            <div className="lb-item"><div className="lb-val purple">{fmt(calc.deductionHeads.cpfEmployer)}</div><div className="lb-lbl">{statLabel} Employer</div></div>
-            <div className="lb-item"><div className="lb-val gray">{fmt(calc.firstHalf)} / {fmt(calc.secondHalf)}</div><div className="lb-lbl">1st / 2nd Half</div></div>
-          </div>
-        </div>
-        {excessOT > 0 && (
-          <div className="ot-alert">
-            <div className="ot-alert-icon">⚠️</div>
-            <div>
-              <div className="ot-alert-text">OT Cap Exceeded — MOM Employment Act S.38 (72h/month)</div>
-              <div className="ot-alert-sub">Capped: {otCapped}h paid · Excess: {excessOT}h · Excess Pay: {fmt(calc.earningHeads.excessOTPay)}</div>
-            </div>
-          </div>
+      <ScrollView style={{ maxHeight: 500, padding: spacing.loose }} contentContainerStyle={{ gap: spacing.base }}>
+        <View style={{ backgroundColor: isDark ? "#121E34" : "#F4F7FB", padding: spacing.base, borderRadius: radiusSm, borderWidth: 1, borderColor: colors.border }}>
+          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.gold, marginBottom: 8 }}>⚡ Live Payroll Calculator Preview</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.base }}>
+            <View style={{ flex: 1, minWidth: 100 }}><Text style={styles.fieldLabel}>Gross Pay</Text><Text style={[styles.fieldValueMono, { color: colors.emerald, fontSize: 15 }]}>{fmtCurrency(calc.gross, selEmp.country)}</Text></View>
+            <View style={{ flex: 1, minWidth: 100 }}><Text style={styles.fieldLabel}>Deductions</Text><Text style={[styles.fieldValueMono, { color: colors.ruby, fontSize: 15 }]}>-{fmtCurrency(calc.totalDeductions, selEmp.country)}</Text></View>
+            <View style={{ flex: 1, minWidth: 100 }}><Text style={styles.fieldLabel}>Net Payable</Text><Text style={[styles.fieldValueMono, { color: colors.gold, fontSize: 16 }]}>{fmtCurrency(calc.net, selEmp.country)}</Text></View>
+          </View>
+        </View>
+
+        {isOTExceeded && (
+          <View style={{ backgroundColor: colors.rubyGlow, borderWidth: 1, borderColor: colors.ruby, padding: spacing.base, borderRadius: radiusSm, flexDirection: "row", gap: spacing.tight, alignItems: "center" }}>
+            <Text style={{ fontSize: 16 }}>⚠️</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 11, fontWeight: "800", color: colors.ruby }}>OT Cap Limit Alert — MOM EA Section 38</Text>
+              <Text style={{ fontSize: 10, color: colors.textSecondary }}>Capped: {otCapped}h | Excess: {excessOT}h | Excess OT Pay: {fmtCurrency(calc.earningHeads.excessOTPay, selEmp.country)}</Text>
+            </View>
+          </View>
         )}
-        <div className="sal-tabs">
-          {[["input", "📝 Input Data"], ["preview", "📊 Head-wise Breakdown"]].map(([id, lbl]) => (
-            <button key={id} className={`sal-tab${salaryTab === id ? " on" : ""}`} onClick={() => setSalaryTab(id as "input" | "preview")}>{lbl}</button>
-          ))}
-        </div>
-        {salaryTab === "input" && (
-          <>
-            <div className="fs">
-              <div className="fs-lbl">📅 Attendance & Work Hours</div>
-              <div className="fg3">
-                <F label="Working days" req name="wd" type="number" value={salaryForm.workingDays} onChange={e => setSalaryForm(p => ({ ...p, workingDays: +e.target.value }))} />
-                <F label="Total workdays of month" req name="tw" type="number" value={salaryForm.totalWorkdays} onChange={e => setSalaryForm(p => ({ ...p, totalWorkdays: +e.target.value }))} />
-                <F label="Total Saturdays" name="sat" type="number" value={salaryForm.saturdays} onChange={e => setSalaryForm(p => ({ ...p, saturdays: +e.target.value }))} />
-                <F label="OT Normal hours" name="otn" type="number" value={salaryForm.otNormal} onChange={e => setSalaryForm(p => ({ ...p, otNormal: +e.target.value }))} />
-                <F label="OT Saturday hours" name="ots" type="number" value={salaryForm.otSaturday} onChange={e => setSalaryForm(p => ({ ...p, otSaturday: +e.target.value }))} />
-                <F label="Sunday/PH hours" name="sph" type="number" value={salaryForm.sundayPh} onChange={e => setSalaryForm(p => ({ ...p, sundayPh: +e.target.value }))} />
-                <F label="MC days" name="mc" type="number" value={salaryForm.mcDays} onChange={e => setSalaryForm(p => ({ ...p, mcDays: +e.target.value }))} />
-              </div>
-            </div>
-            <div className="fs">
-              <div className="fs-lbl">➕ Allowances & Bonuses</div>
-              <div className="fg3">
-                <F label="General allowance" name="ga" type="number" value={salaryForm.generalAllowance} onChange={e => setSalaryForm(p => ({ ...p, generalAllowance: +e.target.value }))} />
-                <F label="Transport allowance (+)" name="ta" type="number" value={salaryForm.transportAllowance} onChange={e => setSalaryForm(p => ({ ...p, transportAllowance: +e.target.value }))} />
-                <F label="Back pay (+)" name="bp" type="number" value={salaryForm.backPayPlus} onChange={e => setSalaryForm(p => ({ ...p, backPayPlus: +e.target.value }))} />
-                <F label="Performance allowance" name="pa" type="number" value={salaryForm.performanceAllowance} onChange={e => setSalaryForm(p => ({ ...p, performanceAllowance: +e.target.value }))} />
-                <F label="Travel allowance" name="tr" type="number" value={salaryForm.travelAllowance} onChange={e => setSalaryForm(p => ({ ...p, travelAllowance: +e.target.value }))} />
-              </div>
-            </div>
-            <div className="fs">
-              <div className="fs-lbl">✂️ Deductions</div>
-              <div className="fg3">
-                <F label="Transport deduction (−)" name="td" type="number" value={salaryForm.transportDeduction} onChange={e => setSalaryForm(p => ({ ...p, transportDeduction: +e.target.value }))} />
-                <F label="Course deduction" name="cd" type="number" value={salaryForm.courseDeduction} onChange={e => setSalaryForm(p => ({ ...p, courseDeduction: +e.target.value }))} />
-                <F label="Dorm/Site deduction" name="dd" type="number" value={salaryForm.dormSiteDeduction} onChange={e => setSalaryForm(p => ({ ...p, dormSiteDeduction: +e.target.value }))} />
-                <F label="Back pay (−)" name="bm" type="number" value={salaryForm.backPayMinus} onChange={e => setSalaryForm(p => ({ ...p, backPayMinus: +e.target.value }))} />
-                <F label="Food deduction" name="fd" type="number" value={salaryForm.foodDeduction} onChange={e => setSalaryForm(p => ({ ...p, foodDeduction: +e.target.value }))} />
-                <F label="Loan deduction" name="ld" type="number" value={salaryForm.loanDeduction} onChange={e => setSalaryForm(p => ({ ...p, loanDeduction: +e.target.value }))} />
-                <F label={`${statLabel} Employee`} name="ce" type="number" value={salaryForm.cpfEmployee} onChange={e => setSalaryForm(p => ({ ...p, cpfEmployee: +e.target.value }))} />
-                <F label={`${statLabel} Employer`} name="cep" type="number" value={salaryForm.cpfEmployer} onChange={e => setSalaryForm(p => ({ ...p, cpfEmployer: +e.target.value }))} />
-                <F label="Advance recovery" name="ar" type="number" value={salaryForm.advanceRecovery} onChange={e => setSalaryForm(p => ({ ...p, advanceRecovery: +e.target.value }))} />
-              </div>
-            </div>
-          </>
+
+        {/* Tab Switcher inside Processing panel */}
+        <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: spacing.tight }}>
+          <TouchableOpacity onPress={() => setSalaryTab("input")} style={{ paddingVertical: spacing.tight, paddingHorizontal: spacing.base, borderBottomWidth: salaryTab === "input" ? 2 : 0, borderBottomColor: colors.gold }}>
+            <Text style={{ fontSize: 13, fontWeight: "800", color: salaryTab === "input" ? colors.gold : colors.textSecondary }}>📝 Input Work Details</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setSalaryTab("preview")} style={{ paddingVertical: spacing.tight, paddingHorizontal: spacing.base, borderBottomWidth: salaryTab === "preview" ? 2 : 0, borderBottomColor: colors.gold }}>
+            <Text style={{ fontSize: 13, fontWeight: "800", color: salaryTab === "preview" ? colors.gold : colors.textSecondary }}>📊 Head-wise Breakdowns</Text>
+          </TouchableOpacity>
+        </View>
+
+        {salaryTab === "input" ? (
+          <View style={{ gap: spacing.base }}>
+            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary, textTransform: "uppercase" }}>📅 Attendance & Work Hours</Text>
+            <View style={styles.gridCols}>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Working days</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.workingDays)} onChangeText={t => setSalaryForm(p => ({ ...p, workingDays: parseInt(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Total workdays of month</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.totalWorkdays)} onChangeText={t => setSalaryForm(p => ({ ...p, totalWorkdays: parseInt(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Total Saturdays</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.saturdays)} onChangeText={t => setSalaryForm(p => ({ ...p, saturdays: parseInt(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>OT Normal hours</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.otNormal)} onChangeText={t => setSalaryForm(p => ({ ...p, otNormal: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>OT Saturday hours</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.otSaturday)} onChangeText={t => setSalaryForm(p => ({ ...p, otSaturday: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Sunday/PH hours</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.sundayPh)} onChangeText={t => setSalaryForm(p => ({ ...p, sundayPh: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>MC days</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.mcDays)} onChangeText={t => setSalaryForm(p => ({ ...p, mcDays: parseInt(t) || 0 }))} />
+              </View>
+            </View>
+
+            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary, textTransform: "uppercase", marginTop: spacing.base }}>➕ Allowances & Bonuses</Text>
+            <View style={styles.gridCols}>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>General allowance</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.generalAllowance)} onChangeText={t => setSalaryForm(p => ({ ...p, generalAllowance: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Transport allowance</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.transportAllowance)} onChangeText={t => setSalaryForm(p => ({ ...p, transportAllowance: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Back pay (+)</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.backPayPlus)} onChangeText={t => setSalaryForm(p => ({ ...p, backPayPlus: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Performance allowance</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.performanceAllowance)} onChangeText={t => setSalaryForm(p => ({ ...p, performanceAllowance: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Travel allowance</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.travelAllowance)} onChangeText={t => setSalaryForm(p => ({ ...p, travelAllowance: parseFloat(t) || 0 }))} />
+              </View>
+            </View>
+
+            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary, textTransform: "uppercase", marginTop: spacing.base }}>✂️ Deductions</Text>
+            <View style={styles.gridCols}>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Transport deduction</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.transportDeduction)} onChangeText={t => setSalaryForm(p => ({ ...p, transportDeduction: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Course deduction</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.courseDeduction)} onChangeText={t => setSalaryForm(p => ({ ...p, courseDeduction: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Dorm/Site deduction</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.dormSiteDeduction)} onChangeText={t => setSalaryForm(p => ({ ...p, dormSiteDeduction: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Back pay (-)</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.backPayMinus)} onChangeText={t => setSalaryForm(p => ({ ...p, backPayMinus: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Food deduction</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.foodDeduction)} onChangeText={t => setSalaryForm(p => ({ ...p, foodDeduction: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Loan deduction</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.loanDeduction)} onChangeText={t => setSalaryForm(p => ({ ...p, loanDeduction: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>{statLabel} Employee contribution</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.cpfEmployee)} onChangeText={t => setSalaryForm(p => ({ ...p, cpfEmployee: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>{statLabel} Employer contribution</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.cpfEmployer)} onChangeText={t => setSalaryForm(p => ({ ...p, cpfEmployer: parseFloat(t) || 0 }))} />
+              </View>
+              <View style={styles.gridItem}>
+                <Text style={styles.inputFieldLabel}>Advance recovery</Text>
+                <TextInput style={styles.inputFieldBox} keyboardType="numeric" value={String(salaryForm.advanceRecovery)} onChangeText={t => setSalaryForm(p => ({ ...p, advanceRecovery: parseFloat(t) || 0 }))} />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={{ gap: spacing.base }}>
+            <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radiusSm, padding: spacing.base, backgroundColor: colors.bg2 }}>
+              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.emerald, marginBottom: 8 }}>Earning Breakdown</Text>
+              {[
+                ["Basic Pay", calc.earningHeads.basicPay],
+                ["OT Normal Pay", calc.earningHeads.otNormalPay],
+                ["OT Saturday Pay", calc.earningHeads.otSaturdayPay],
+                ["OT Incentive (0.5x)", calc.earningHeads.otIncentiveAllowance],
+                ["Sunday/PH Pay", calc.earningHeads.sundayPhPay],
+                ["Excess OT Pay", calc.earningHeads.excessOTPay],
+                ["MC Pay", calc.earningHeads.mcPay],
+                ["Prorated Allowance", calc.earningHeads.proratedAllowance]
+              ].map(([lbl, val]) => (val as number) > 0 ? (
+                <View key={lbl as string} style={{ flexDirection: "row", justifyContent: "space-between", marginVertical: 3 }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>{lbl}</Text>
+                  <Text style={styles.fieldValueMono}>+{fmtCurrency(val as number, selEmp.country)}</Text>
+                </View>
+              ) : null)}
+            </View>
+
+            <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radiusSm, padding: spacing.base, backgroundColor: colors.bg2 }}>
+              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ruby, marginBottom: 8 }}>Deduction Breakdown</Text>
+              {[
+                ["Prorated Housing", calc.deductionHeads.proratedHousingDeduction],
+                ["Prorated Other", calc.deductionHeads.proratedOtherDeduction],
+                ["General Deductions", calc.deductionHeads.generalDeductions],
+                ["Loan Recovery", calc.deductionHeads.loanDeduction],
+                ["CPF Employee", calc.deductionHeads.cpfEmployee],
+                ["CPF Employer", calc.deductionHeads.cpfEmployer],
+                ["Advance Recovery", calc.deductionHeads.advanceRecovery]
+              ].map(([lbl, val]) => (val as number) > 0 ? (
+                <View key={lbl as string} style={{ flexDirection: "row", justifyContent: "space-between", marginVertical: 3 }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>{lbl}</Text>
+                  <Text style={styles.fieldValueMono}>-{fmtCurrency(val as number, selEmp.country)}</Text>
+                </View>
+              ) : null)}
+            </View>
+          </View>
         )}
-        {salaryTab === "preview" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div className="hw-panel">
-              <div className="hw-header earn"><span>💹</span> Earnings — Head-wise<span style={{ marginLeft: "auto", fontFamily: "var(--mono)", fontSize: 11 }}>{fmt(calc.gross)}</span></div>
-              <EarnRow icon="💼" cls="g" label="Basic Pay" val={calc.earningHeads.basicPay} />
-              <EarnRow icon="⏱" cls="g" label="OT Normal Pay" val={calc.earningHeads.otNormalPay} />
-              <EarnRow icon="📅" cls="g" label="OT Saturday Pay" val={calc.earningHeads.otSaturdayPay} />
-              <EarnRow icon="💡" cls="p" label={`OT Incentive (0.5× × ${otCapped}h)`} val={calc.earningHeads.otIncentiveAllowance} />
-              <EarnRow icon="🌟" cls="g" label="Sunday / PH Pay" val={calc.earningHeads.sundayPhPay} />
-              <EarnRow icon="📈" cls="a" label={`Excess OT Pay (${excessOT}h > 72h cap)`} val={calc.earningHeads.excessOTPay} />
-              <EarnRow icon="🏥" cls="c" label="MC Pay" val={calc.earningHeads.mcPay} />
-              <EarnRow icon="➕" cls="c" label="Prorated Monthly Allowance" val={calc.earningHeads.proratedAllowance} />
-              <EarnRow icon="🎁" cls="b" label="General Allowance" val={calc.earningHeads.allowances.generalAllowance} />
-              <EarnRow icon="🚌" cls="b" label="Transport Allowance (+)" val={calc.earningHeads.allowances.transportAllowance} />
-              <EarnRow icon="↩️" cls="b" label="Back Pay (+)" val={calc.earningHeads.allowances.backPayPlus} />
-              <EarnRow icon="🏆" cls="b" label="Performance Allowance" val={calc.earningHeads.allowances.performanceAllowance} />
-              <EarnRow icon="✈️" cls="b" label="Travel Allowance" val={calc.earningHeads.allowances.travelAllowance} />
-              <div className="hw-total earn"><span>Gross Total</span><span style={{ fontFamily: "var(--mono)" }}>{fmt(calc.gross)}</span></div>
-            </div>
-            <div className="hw-panel">
-              <div className="hw-header ded"><span>📉</span> Deductions — Head-wise<span style={{ marginLeft: "auto", fontFamily: "var(--mono)", fontSize: 11 }}>−{fmt(calc.totalDeductions)}</span></div>
-              <DedRow icon="🏠" cls="r" label="Prorated Housing Deduction" val={calc.deductionHeads.proratedHousingDeduction} />
-              <DedRow icon="📦" cls="r" label="Prorated Other Deduction" val={calc.deductionHeads.proratedOtherDeduction} />
-              <DedRow icon="🚌" cls="r" label="Transport Deduction (−)" val={calc.earningHeads.allowances.transportDeduction} />
-              <DedRow icon="📚" cls="r" label="Course Deduction" val={calc.earningHeads.allowances.courseDeduction} />
-              <DedRow icon="🏗" cls="r" label="Dorm / Site Deduction" val={calc.earningHeads.allowances.dormSiteDeduction} />
-              <DedRow icon="↩️" cls="r" label="Back Pay (−)" val={calc.earningHeads.allowances.backPayMinus} />
-              <DedRow icon="🍽" cls="r" label="Food Deduction" val={calc.earningHeads.allowances.foodDeduction} />
-              <DedRow icon="📋" cls="r" label="Loan Deduction" val={calc.deductionHeads.loanDeduction} />
-              <DedRow icon="🔒" cls="b" label={`${statLabel} Employee Contribution`} val={calc.deductionHeads.cpfEmployee} />
-              <DedRow icon="↩" cls="a" label="Advance Recovery" val={calc.deductionHeads.advanceRecovery} />
-              {calc.earningHeads.sdl > 0 && (
-                <div className="hw-row">
-                  <div className="hw-row-label"><div className="hw-row-icon c">🏛</div><span>SDL (Skills Development Levy)</span></div>
-                  <div className="hw-bar-wrap"><div className="hw-bar c" style={{ width: "15%" }} /></div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: 12, fontWeight: 700, minWidth: 90, textAlign: "right", color: "var(--c-text3)" }}>{fmt(calc.earningHeads.sdl)}</div>
-                </div>
-              )}
-              <div className="hw-total ded"><span>Total Deducted</span><span style={{ fontFamily: "var(--mono)" }}>−{fmt(calc.totalDeductions)}</span></div>
-            </div>
-            {calc.deductionHeads.cpfEmployer > 0 && (
-              <div style={{ padding: "10px 14px", borderRadius: 9, background: "var(--c-purple-bg)", border: "1px solid rgba(107,63,160,0.2)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span>🏦</span>
-                  <div>
-                    <div style={{ fontWeight: 700, color: "var(--c-purple)" }}>{statLabel} Employer Contribution</div>
-                    <div style={{ fontSize: 10, color: "var(--c-text3)" }}>Employer cost — not deducted from employee salary</div>
-                  </div>
-                </div>
-                <div style={{ fontFamily: "var(--mono)", fontWeight: 800, color: "var(--c-purple)" }}>{fmt(calc.deductionHeads.cpfEmployer)}</div>
-              </div>
+      </ScrollView>
+    );
+  };
+
+  // ─── WIZARD FORM RENDERER ──────────────────────────────────────────────────
+  const renderWizardForm = () => {
+    const idConfig = getCountryIdConfig(form.country);
+    return (
+      <View style={{ flex: 1, flexDirection: isMobile ? "column" : "row", minHeight: 400 }}>
+        {/* Left wizard sidebar for desktop, horizontal bar for mobile */}
+        {isMobile ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.bg2 }} contentContainerStyle={{ paddingHorizontal: spacing.base, paddingVertical: spacing.tight, gap: spacing.tight }}>
+            {WIZARD_STEPS.map(s => {
+              const isSelected = wizardStep === s.id;
+              const isPast = wizardStep > s.id;
+              return (
+                <TouchableOpacity key={s.id} onPress={() => setWizardStep(s.id)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingHorizontal: spacing.base, borderRadius: 20, backgroundColor: isSelected ? s.accentBg : "transparent", borderWidth: 1, borderColor: isSelected ? s.accent : "transparent" }}>
+                  <Text style={{ fontSize: 11, color: isSelected ? s.accent : colors.textSecondary, fontWeight: "700" }}>{s.icon} {s.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        ) : (
+          <View style={{ width: 220, borderRightWidth: 1, borderRightColor: colors.border, backgroundColor: colors.bg2, padding: spacing.base }}>
+            {WIZARD_STEPS.map(s => {
+              const isSelected = wizardStep === s.id;
+              const isPast = wizardStep > s.id;
+              return (
+                <TouchableOpacity 
+                  key={s.id} 
+                  onPress={() => setWizardStep(s.id)}
+                  style={[styles.wizardStepItem, isSelected ? { backgroundColor: s.accentBg } : null]}
+                >
+                  <View style={[styles.wizardStepBadge, isSelected ? { borderColor: s.accent } : isPast ? { backgroundColor: colors.emerald, borderColor: colors.emerald } : null]}>
+                    <Text style={{ fontSize: 10, color: isPast ? colors.bgCard : isSelected ? s.accent : colors.textSecondary, fontWeight: "800" }}>
+                      {isPast ? "✓" : s.id}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: isSelected ? s.accent : colors.textPrimary }}>{s.label}</Text>
+                    <Text style={{ fontSize: 9, color: colors.textMuted }} numberOfLines={1}>{s.desc}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Dynamic step fields pane */}
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
+        >
+          <ScrollView style={{ flex: 1, padding: spacing.loose }} contentContainerStyle={{ gap: spacing.base }}>
+            {wizardStep === 1 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>👤 Step 1 — Personal Information</Text>
+                
+                {/* Profile photo upload */}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.base, marginBottom: spacing.tight }}>
+                  {/* Avatar preview */}
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => pickPhoto("photo")}
+                    style={{ width: 72, height: 72, borderRadius: radiusSm, backgroundColor: colors.bg2, borderWidth: 2, borderColor: form.photo ? colors.gold : colors.border, borderStyle: form.photo ? "solid" : "dashed", overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+                  >
+                    {form.photo ? (
+                      <View style={{ width: "100%", height: "100%", backgroundColor: colors.goldUltra, alignItems: "center", justifyContent: "center" }}>
+                        <Text style={{ fontSize: 28 }}>🖼️</Text>
+                        <Text style={{ fontSize: 8, color: colors.gold, fontWeight: "700", marginTop: 2 }}>UPLOADED</Text>
+                      </View>
+                    ) : (
+                      <View style={{ alignItems: "center", gap: 2 }}>
+                        <Text style={{ fontSize: 22, color: colors.textMuted }}>👤</Text>
+                        <Text style={{ fontSize: 8, color: colors.textMuted, fontWeight: "700" }}>TAP</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+
+                  {/* Upload controls */}
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: colors.textPrimary }}>Profile Photo</Text>
+                    <Text style={{ fontSize: 10, color: colors.textMuted }}>JPG, PNG, PDF · Max 5MB</Text>
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                      <TouchableOpacity
+                        onPress={() => pickPhoto("photo")}
+                        style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 7, paddingHorizontal: spacing.base, borderRadius: radiusSm, backgroundColor: `${colors.gold}15`, borderWidth: 1, borderColor: `${colors.gold}40` }}
+                      >
+                        <Text style={{ fontSize: 12 }}>📁</Text>
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: colors.gold }}>
+                          {Platform.OS === "web" ? "Browse File" : "Upload Photo"}
+                        </Text>
+                      </TouchableOpacity>
+                      {form.photo ? (
+                        <TouchableOpacity
+                          onPress={() => clearPhoto("photo")}
+                          style={{ paddingVertical: 7, paddingHorizontal: spacing.base, borderRadius: radiusSm, backgroundColor: colors.rubyGlow, borderWidth: 1, borderColor: `${colors.ruby}40` }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.ruby }}>✕ Remove</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("First Name", "firstName", "text", true)}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Middle Name", "middleName")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Last Name", "lastName", "text", true)}</View>
+                </View>
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("Email Address", "email", "email", true)}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Phone Number", "phone", "text", true, "+65 9000 0000")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Alt. Phone", "alternativePhone", "text", false, "+65 9000 0001")}</View>
+                </View>
+                <View style={styles.gridCols}>
+                  <SearchableSelectField label="Country" required value={form.country} options={COUNTRY_OPTIONS} onChange={(val) => fChange("country", val)} />
+                  <SearchableSelectField label="Gender" required value={form.gender} options={GENDERS} onChange={(val) => fChange("gender", val)} />
+                  <SearchableSelectField label="Nationality" required value={form.nationality} options={NATIONALITIES} onChange={(val) => fChange("nationality", val)} />
+                </View>
+                <View style={styles.gridCols}>
+                  <SearchableSelectField label="Religion" value={form.religion} options={RELIGIONS} onChange={(val) => fChange("religion", val)} />
+                  <SearchableSelectField label="Blood Group" value={form.bloodGroup} options={BLOOD_GROUPS} onChange={(val) => fChange("bloodGroup", val)} />
+                  <SearchableSelectField label="Marital Status" value={form.maritalStatus} options={MARITAL} onChange={(val) => fChange("maritalStatus", val)} />
+                </View>
+                <View style={styles.gridItem}>{renderTextInput("Date of Birth", "dateOfBirth", "date", false, "YYYY-MM-DD")}</View>
+              </View>
             )}
-            <div className="net-strip">
-              <div className="net-strip-left">
-                <div className="net-strip-label">✅ Net Payable This Month</div>
-                <div className="net-strip-formula">Gross {fmt(calc.gross)} − Deductions {fmt(calc.totalDeductions)}</div>
-                <div className="net-strip-halves">1st Half: {fmt(calc.firstHalf)} · 2nd Half: {fmt(calc.secondHalf)}</div>
-              </div>
-              <div className="net-strip-amount">{fmt(calc.net)}</div>
-            </div>
-          </div>
-        )}
-      </div>
+
+            {wizardStep === 2 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>🪪 Step 2 — Identity Documents ({idConfig.badge})</Text>
+                <View style={{ borderLeftWidth: 3, borderLeftColor: idConfig.color, paddingLeft: spacing.base, gap: spacing.base }}>
+                  {idConfig.fields.map((field: any) => (
+                    <View key={field.key}>
+                      {renderTextInput(field.label, field.key as keyof Employee, "text", field.required, field.placeholder)}
+                      {field.hint && (
+                        <Text style={{ fontSize: 10, color: colors.textMuted, marginTop: 2 }}>ℹ {field.hint}</Text>
+                      )}
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {wizardStep === 3 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>🏢 Step 3 — Organisational Placement</Text>
+                <View style={styles.gridCols}>
+                  <SearchableSelectField label="Company" required value={form.company} options={COMPANIES} onChange={(val) => fChange("company", val)} />
+                  <SearchableSelectField label="Sister Company" value={form.sisterCompany} options={SISTER_COMPANIES} onChange={(val) => fChange("sisterCompany", val)} />
+                  <SearchableSelectField label="Branch" required value={form.branch} options={BRANCHES} onChange={(val) => fChange("branch", val)} />
+                </View>
+                <View style={styles.gridCols}>
+                  <SearchableSelectField label="Department" required value={form.department} options={DEPARTMENTS} onChange={(val) => fChange("department", val)} />
+                  <SearchableSelectField label="Designation" required value={form.designation} options={DESIGNATIONS} onChange={(val) => fChange("designation", val)} />
+                  <SearchableSelectField label="Employment Type" required value={form.employmentType} options={EMP_TYPES} onChange={(val) => fChange("employmentType", val)} />
+                </View>
+                <View style={styles.gridCols}>
+                  <SearchableSelectField label="Reporting Manager" value={form.reportingManager} options={MANAGERS} onChange={(val) => fChange("reportingManager", val)} />
+                  <SearchableSelectField label="Project Assignment" value={form.project} options={PROJECTS} onChange={(val) => fChange("project", val)} />
+                </View>
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("Joining Date", "joiningDate", "date", false, "YYYY-MM-DD")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Confirmation Date", "confirmationDate", "date", false, "YYYY-MM-DD")}</View>
+                  <SearchableSelectField label="Dorm Meal Type" value={form.dormType} options={[{ value: "D", label: "D — Dormitory" }, { value: "N", label: "N — No Dorm" }]} onChange={(val) => fChange("dormType", val)} />
+                  <SearchableSelectField label="Night Shift" value={form.nightShift} options={[{ value: "N", label: "N — No" }, { value: "Y", label: "Y — Yes" }]} onChange={(val) => fChange("nightShift", val)} />
+                </View>
+              </View>
+            )}
+
+            {wizardStep === 4 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>💰 Step 4 — Pay Rate Configuration</Text>
+                
+                {/* Live calculation banner inside wizard */}
+                <View style={{ padding: spacing.base, backgroundColor: colors.goldGlow, borderWidth: 1, borderColor: colors.borderActive, borderRadius: radiusSm, gap: 4 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.gold }}>⚡ Salary Configuration Live Estimator</Text>
+                  <Text style={{ fontSize: 12, color: colors.textPrimary }}>Estimated Basic Pay: <Text style={{ fontWeight: "700", color: colors.emerald }}>SGD {fmtCurrency(payProj.basicPay, form.country)}</Text> (based on 26 normal days)</Text>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>Fixed Allowances: {fmtCurrency(payProj.totalAllow, form.country)} | Housing Deduct: -{fmtCurrency(payProj.totalDed, form.country)}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textPrimary, marginTop: 4 }}>Projected Monthly Net: <Text style={{ color: colors.gold }}>SGD {fmtCurrency(payProj.net, form.country)}</Text></Text>
+                </View>
+
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("Working Hrs/Day", "workingHours", "number", true)}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Normal Rate ($/hr)", "normalRate", "number", true)}</View>
+                  <View style={styles.gridItem}>{renderTextInput("OT Rate ($/hr)", "otRate", "number", true)}</View>
+                  <View style={styles.gridItem}>{renderTextInput("PH/Sunday Rate ($/hr)", "phSundayRate", "number", true)}</View>
+                </View>
+                <Text style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary, textTransform: "uppercase", marginTop: spacing.tight }}>➕ Monthly Fixed Allowances</Text>
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("Monthly Allowance", "monthlyAllowance", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("General Allowance", "generalAllowance", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Transport Allowance", "transportAllowance", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Performance Allowance", "performanceAllowance", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Travel Allowance", "travelAllowance", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Back Pay (+)", "backPayPlus", "number")}</View>
+                </View>
+                <Text style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary, textTransform: "uppercase", marginTop: spacing.tight }}>✂️ Monthly Fixed Deductions</Text>
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("Housing Deduction", "housingDeduction", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Other Deduction", "otherDeduction", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Dorm Site Deduction", "dormSiteDeduction", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Transport Deduction", "transportDeduction", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Course Deduction", "courseDeduction", "number")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Food Deduction", "foodDeduction", "number")}</View>
+                </View>
+              </View>
+            )}
+
+            {wizardStep === 5 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>🏦 Step 5 — Banking Details</Text>
+                <View style={{ padding: spacing.base, backgroundColor: colors.sapphireGlow, borderWidth: 1, borderColor: "rgba(37,99,235,0.2)", borderRadius: radiusSm, flexDirection: "row", gap: spacing.tight, alignItems: "center" }}>
+                  <Text style={{ fontSize: 16 }}>🔒</Text>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary, flex: 1 }}>
+                    Salary accounts must match the employee's legal name for MAS banking clearance bounds.
+                  </Text>
+                </View>
+                <View style={styles.gridCols}>
+                  <SearchableSelectField label="Bank Name" value={form.bankName} options={BANKS} onChange={(val) => fChange("bankName", val)} />
+                  <View style={styles.gridItem}>{renderTextInput("Account Number", "bankAccount")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Bank Branch", "bankBranch")}</View>
+                </View>
+              </View>
+            )}
+
+            {wizardStep === 6 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>🆘 Step 6 — Emergency Contact</Text>
+                {/* Emergency contact photo upload */}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.base, marginBottom: spacing.tight }}>
+                  {/* Avatar preview */}
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => pickPhoto("emergencyContactPhoto")}
+                    style={{ width: 72, height: 72, borderRadius: radiusSm, backgroundColor: colors.bg2, borderWidth: 2, borderColor: form.emergencyContactPhoto ? colors.ruby : colors.border, borderStyle: form.emergencyContactPhoto ? "solid" : "dashed", overflow: "hidden", alignItems: "center", justifyContent: "center" }}
+                  >
+                    {form.emergencyContactPhoto ? (
+                      <View style={{ width: "100%", height: "100%", backgroundColor: colors.rubyGlow, alignItems: "center", justifyContent: "center" }}>
+                        <Text style={{ fontSize: 28 }}>🖼️</Text>
+                        <Text style={{ fontSize: 8, color: colors.ruby, fontWeight: "700", marginTop: 2 }}>UPLOADED</Text>
+                      </View>
+                    ) : (
+                      <View style={{ alignItems: "center", gap: 2 }}>
+                        <Text style={{ fontSize: 22, color: colors.textMuted }}>🆘</Text>
+                        <Text style={{ fontSize: 8, color: colors.textMuted, fontWeight: "700" }}>TAP</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+
+                  {/* Upload controls */}
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: colors.textPrimary }}>Contact Photo</Text>
+                    <Text style={{ fontSize: 10, color: colors.textMuted }}>JPG, PNG, PDF · Max 5MB</Text>
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                      <TouchableOpacity
+                        onPress={() => pickPhoto("emergencyContactPhoto")}
+                        style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingVertical: 7, paddingHorizontal: spacing.base, borderRadius: radiusSm, backgroundColor: `${colors.ruby}12`, borderWidth: 1, borderColor: `${colors.ruby}35` }}
+                      >
+                        <Text style={{ fontSize: 12 }}>📁</Text>
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: colors.ruby }}>
+                          {Platform.OS === "web" ? "Browse File" : "Upload Photo"}
+                        </Text>
+                      </TouchableOpacity>
+                      {form.emergencyContactPhoto ? (
+                        <TouchableOpacity
+                          onPress={() => clearPhoto("emergencyContactPhoto")}
+                          style={{ paddingVertical: 7, paddingHorizontal: spacing.base, borderRadius: radiusSm, backgroundColor: colors.rubyGlow, borderWidth: 1, borderColor: `${colors.ruby}40` }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.ruby }}>✕ Remove</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextInput("Contact Name", "emergencyContactName")}</View>
+                  <View style={styles.gridItem}>{renderTextInput("Contact Phone", "emergencyContactPhone", "text", false, "+880 1700 000000")}</View>
+                  <SearchableSelectField label="Relationship" value={form.emergencyContactRelation} options={RELATIONS} onChange={(val) => fChange("emergencyContactRelation", val)} />
+                </View>
+              </View>
+            )}
+
+            {wizardStep === 7 && (
+              <View style={{ gap: spacing.base }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.textPrimary }}>📍 Step 7 — Address & Final Verification</Text>
+                <View style={styles.gridCols}>
+                  <View style={styles.gridItem}>{renderTextAreaInput("Present Address", "presentAddress", "Unit, Block, Street Address, Country")}</View>
+                  <View style={styles.gridItem}>{renderTextAreaInput("Permanent Address", "permanentAddress", "Unit, Block, Street Address, Country")}</View>
+                </View>
+
+                {/* Final summary review box */}
+                <View style={{ padding: spacing.loose, borderLeftWidth: 4, borderLeftColor: colors.gold, backgroundColor: colors.bg2, borderRadius: radiusXs, gap: spacing.tight }}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.gold, textTransform: "uppercase" }}>Registration Summary Review</Text>
+                  <Text style={{ fontSize: 12, color: colors.textPrimary }}><Text style={{ fontWeight: "700" }}>Employee Name:</Text> {fullName(form) || "—"}</Text>
+                  <Text style={{ fontSize: 12, color: colors.textPrimary }}><Text style={{ fontWeight: "700" }}>Regulatory ID:</Text> {form.finNumber || "FIN not entered"}</Text>
+                  <Text style={{ fontSize: 12, color: colors.textPrimary }}><Text style={{ fontWeight: "700" }}>Structure:</Text> {form.company ? `${form.designation} · ${form.department} · ${form.branch}` : "—"}</Text>
+                  <Text style={{ fontSize: 12, color: colors.textPrimary }}><Text style={{ fontWeight: "700" }}>Projected Salary Net:</Text> {fmtCurrency(payProj.net, form.country)}</Text>
+                  <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4 }}>✅ Please review all steps in the list. Tap 'Register' or 'Save' to commit records.</Text>
+                </View>
+              </View>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
     );
   };
 
-  // ─── DETAIL RENDERS ───────────────────────────────────────────────────────
-  const renderOverview = (emp: Employee) => {
-    const latest = emp.salaryHistory?.at(-1);
-    if (!latest) return null;
-    const totalOT = latest.otNormalHours + latest.otSaturdayHours;
-    const otCapped = Math.min(totalOT, SG_OT_CAP);
-    const excessOT = Math.max(0, totalOT - SG_OT_CAP);
-    return (
-      <>
-        <div className="card">
-          <div className="card-hd"><div className="card-t">Employee Summary</div><span className="bx-mono">{emp.id}</span></div>
-          <div className="ig">
-            {[["Full name", fullName(emp)], ["Department", emp.department], ["Designation", emp.designation], ["Employment type", emp.employmentType], ["Company", emp.company], ["Branch", emp.branch], ["Reporting manager", emp.reportingManager || "—"], ["Joining date", emp.joiningDate || "—"], ["Confirmation date", emp.confirmationDate || "Pending"], ["FIN / NRIC", emp.finNumber || "—"], ["Work permit expiry", emp.workPermitExpiry || "—"], ["Dorm type", emp.dormType || "—"]]
-              .map(([k, v]) => <div className="ii" key={k}><label>{k}</label><div className={`v ${!v || v === "—" || v === "Pending" ? "e" : ""}`}>{v}</div></div>)}
-          </div>
-          <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 8, fontWeight: 800, color: "var(--c-text3)", textTransform: "uppercase", letterSpacing: "0.7px", marginBottom: 7 }}>Pay Rate Configuration</div>
-            <div className="rs">
-              <div className="rb"><div className="rb-l">Working Hrs/Day</div><div className="rb-v">{emp.workingHours}h</div></div>
-              <div className="rb"><div className="rb-l">Normal Rate</div><div className="rb-v">${emp.normalRate.toFixed(2)}/hr</div></div>
-              <div className="rb"><div className="rb-l">OT Rate</div><div className="rb-v">${emp.otRate.toFixed(3)}/hr</div></div>
-              <div className="rb"><div className="rb-l">PH/Sunday Rate</div><div className="rb-v">${emp.phSundayRate.toFixed(2)}/hr</div></div>
-              {emp.monthlyAllowance > 0 && <div className="rb"><div className="rb-l">Monthly Allowance</div><div className="rb-v">{SGD(emp.monthlyAllowance)}</div></div>}
-              {emp.housingDeduction > 0 && <div className="rb"><div className="rb-l">Housing Deduction</div><div className="rb-v" style={{ color: "var(--c-red)" }}>−{SGD(emp.housingDeduction)}</div></div>}
-            </div>
-          </div>
-        </div>
-        <div className="card">
-          <div className="card-hd">
-            <div className="card-t">Current Month — {monthLabel(latest.month, latest.year)}</div>
-            <span className={`bx bx-${latest.status}`}>{latest.status}</span>
-          </div>
-          <div className="net-ban">
-            <div>
-              <div className="nb-label">Net Payable This Month</div>
-              <div className="nb-sub">Bank: {emp.bankAccount || "—"}</div>
-              <div className="nb-split">1st Half: {SGD(latest.firstHalf)} · 2nd Half: {SGD(latest.secondHalf)}</div>
-            </div>
-            <div>
-              <div className="nb-amt">{SGD(latest.net)}</div>
-              {latest.paymentDate && <div className="nb-split" style={{ textAlign: "right" }}>Paid: {latest.paymentDate}</div>}
-            </div>
-          </div>
-          <div style={{ fontSize: 9, fontWeight: 800, color: "var(--c-text3)", textTransform: "uppercase", letterSpacing: "0.7px", marginBottom: 7 }}>Work Hours Summary</div>
-          <div className="hg">
-            <div className="hb"><div className="hb-l">Working Days</div><div className="hb-v">{latest.workingDays}</div><div className="hb-s">Saturdays: {latest.totalSaturdays}</div></div>
-            <div className="hb"><div className="hb-l">Normal Hrs</div><div className="hb-v">{latest.normalWorkingHours}</div><div className="hb-s">{latest.workingDays}d × {emp.workingHours}h</div></div>
-            <div className="hb"><div className="hb-l">OT Normal</div><div className="hb-v">{latest.otNormalHours}</div><div className="hb-s">@ ${emp.otRate.toFixed(3)}/hr</div></div>
-            <div className="hb"><div className="hb-l">OT Saturday</div><div className="hb-v">{latest.otSaturdayHours}</div><div className="hb-s">@ ${emp.otRate.toFixed(3)}/hr</div></div>
-            <div className="hb"><div className="hb-l">Total OT Hrs</div><div className="hb-v" style={{ color: excessOT > 0 ? "var(--c-amber)" : undefined }}>{totalOT}</div><div className="hb-s">Cap: {SG_OT_CAP}h (MOM)</div></div>
-            <div className="hb"><div className="hb-l">Sun/PH Hrs</div><div className="hb-v">{latest.sundayPhHours}</div><div className="hb-s">@ ${emp.phSundayRate.toFixed(2)}/hr</div></div>
-          </div>
-          {excessOT > 0 && (
-            <div className="ot-cap-box">
-              <div className="ot-cap-title">⚠️ OT Cap Exceeded (MOM S.38 — 72hr/month limit)</div>
-              <div className="ot-cap-row"><span className="ot-cap-key">Capped OT Hours (paid)</span><span className="ot-cap-val t-p">{otCapped}h</span></div>
-              <div className="ot-cap-row"><span className="ot-cap-key">Excess OT Hours</span><span className="ot-cap-val t-a">{excessOT}h</span></div>
-              <div className="ot-cap-row"><span className="ot-cap-key">Excess OT Pay</span><span className="ot-cap-val t-a">{SGD(latest.earningHeads.excessOTPay)}</span></div>
-            </div>
-          )}
-          <div style={{ fontSize: 9, fontWeight: 800, color: "var(--c-text3)", textTransform: "uppercase", letterSpacing: "0.7px", marginBottom: 9, marginTop: 4 }}>Head-wise Breakdown</div>
-          <div className="hwg">
-            <div className="hbox">
-              <div className="hbt t-g">💹 Earnings</div>
-              {[["💼", "Basic Pay", latest.earningHeads.basicPay], ["⏱", "OT Normal Pay", latest.earningHeads.otNormalPay], ["📅", "OT Saturday Pay", latest.earningHeads.otSaturdayPay], ["💡", "OT Incentive (0.5x)", latest.earningHeads.otIncentiveAllowance], ["🌟", "Sunday/PH Pay", latest.earningHeads.sundayPhPay], ["📈", "Excess OT Pay", latest.earningHeads.excessOTPay], ["🏥", "MC Pay", latest.earningHeads.mcPay], ["➕", "Prorated Allowance", latest.earningHeads.proratedAllowance]]
-                .map(([icon, label, val]) => (val as number) > 0 ? <div className="hr" key={label as string}><div className="hl"><span>{icon}</span>{label}</div><div className="hv t-g">+{SGD(val as number)}</div></div> : null)}
-              {(latest.earningHeads.allowances.generalAllowance > 0 || latest.earningHeads.allowances.transportAllowance > 0 || latest.earningHeads.allowances.backPayPlus > 0) && (
-                <div className="hr"><div className="hl"><span>🎁</span>Extra Allowances</div><div className="hv t-c">+{SGD(latest.earningHeads.allowances.generalAllowance + latest.earningHeads.allowances.transportAllowance + latest.earningHeads.allowances.backPayPlus)}</div></div>
-              )}
-              <div className="hst t-g"><span>Gross Total</span><span>{SGD(latest.gross)}</span></div>
-            </div>
-            <div className="hbox">
-              <div className="hbt t-r">📉 Deductions</div>
-              {[["🏠", "Prorated Housing", latest.deductionHeads.proratedHousingDeduction], ["📦", "Prorated Others", latest.deductionHeads.proratedOtherDeduction], ["🚌", "Transport Deduction", latest.earningHeads.allowances.transportDeduction], ["📚", "Course Deduction", latest.earningHeads.allowances.courseDeduction], ["🏗", "Dorm/Site Deduction", latest.earningHeads.allowances.dormSiteDeduction], ["↩️", "Back Pay (−)", latest.earningHeads.allowances.backPayMinus], ["🍽", "Food Deduction", latest.earningHeads.allowances.foodDeduction], ["📋", "Loan Deduction", latest.deductionHeads.loanDeduction], ["🔒", "CPF Employee", latest.deductionHeads.cpfEmployee], ["🏦", "CPF Employer", latest.deductionHeads.cpfEmployer], ["↩", "Advance Recovery", latest.deductionHeads.advanceRecovery]]
-                .map(([icon, label, val]) => (val as number) > 0 ? <div className="hr" key={label as string}><div className="hl"><span>{icon}</span>{label}</div><div className="hv t-r">−{SGD(val as number)}</div></div> : null)}
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--c-border)", fontSize: 9, color: "var(--c-text3)" }}>
-                <span>SDL (levy)</span><span style={{ fontFamily: "var(--mono)", color: "var(--c-text3)" }}>{SGD(latest.earningHeads.sdl)}</span>
-              </div>
-              <div className="hst t-r"><span>Total Deducted</span><span>−{SGD(latest.totalDeductions)}</span></div>
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--c-border)" }}>
-            <button className="btn p sm" onClick={() => setModal("salary")}>{Icon.money} <span>Process New Salary</span></button>
-            <button className="btn c sm" onClick={() => setModal("allowance")}>{Icon.gift} <span>Allowance / Deduction</span></button>
-          </div>
-        </div>
-      </>
-    );
-  };
-
-  const renderPersonal = (emp: Employee) => (
-    <div className="card">
-      <div className="card-hd"><div className="card-t">Personal & Contact</div></div>
-      <div className="ig">
-        {[["Email", emp.email], ["Phone", emp.phone], ["Alt. Phone", emp.alternativePhone || "—"], ["Gender", emp.gender || "—"], ["Religion", emp.religion || "—"], ["Nationality", emp.nationality || "—"], ["Blood group", emp.bloodGroup || "—"], ["Marital status", emp.maritalStatus || "—"], ["Date of birth", emp.dateOfBirth || "—"], ["FIN / NRIC", emp.finNumber || "—"], ["Passport", emp.passportNumber || "—"], ["WP Expiry", emp.workPermitExpiry || "—"], ["Emergency contact", emp.emergencyContactName || "—"], ["Emergency phone", emp.emergencyContactPhone || "—"], ["Relation", emp.emergencyContactRelation || "—"], ["Bank", emp.bankName || "—"], ["Account", emp.bankAccount || "—"], ["Bank branch", emp.bankBranch || "—"]]
-          .map(([k, v]) => <div className="ii" key={k}><label>{k}</label><div className={`v ${v === "—" ? "e" : ""}`}>{v}</div></div>)}
-        <div className="ii s2"><label>Present address</label><div className={`v ${!emp.presentAddress ? "e" : ""}`}>{emp.presentAddress || "—"}</div></div>
-        <div className="ii s2"><label>Permanent address</label><div className={`v ${!emp.permanentAddress ? "e" : ""}`}>{emp.permanentAddress || "—"}</div></div>
-      </div>
-    </div>
-  );
-
-  const renderEmployment = (emp: Employee) => (
-    <div className="card">
-      <div className="card-hd"><div className="card-t">Employment & Rates</div></div>
-      <div className="ig">
-        {[["Company", emp.company], ["Branch", emp.branch], ["Department", emp.department], ["Designation", emp.designation], ["Employment type", emp.employmentType], ["Reporting manager", emp.reportingManager || "—"], ["Joining date", emp.joiningDate || "—"], ["Confirmation date", emp.confirmationDate || "Pending"], ["Dorm type (M/D)", emp.dormType || "—"], ["Night shift (N/S)", emp.nightShift || "—"]]
-          .map(([k, v]) => <div className="ii" key={k}><label>{k}</label><div className="v">{v}</div></div>)}
-      </div>
-      <div style={{ marginTop: 14, borderTop: "1px solid var(--c-border)", paddingTop: 12 }}>
-        <div style={{ fontSize: 8, fontWeight: 800, color: "var(--c-text3)", textTransform: "uppercase", letterSpacing: "0.7px", marginBottom: 8 }}>Pay Rate & Allowance Configuration</div>
-        <div className="rs">
-          <div className="rb"><div className="rb-l">Working Hrs/Day</div><div className="rb-v">{emp.workingHours}h</div></div>
-          <div className="rb"><div className="rb-l">Normal Rate</div><div className="rb-v">${emp.normalRate.toFixed(2)}/hr</div></div>
-          <div className="rb"><div className="rb-l">OT Rate</div><div className="rb-v">${emp.otRate.toFixed(3)}/hr</div></div>
-          <div className="rb"><div className="rb-l">PH/Sunday Rate</div><div className="rb-v">${emp.phSundayRate.toFixed(2)}/hr</div></div>
-          <div className="rb"><div className="rb-l">Monthly Allowance</div><div className="rb-v t-c">{SGD(emp.monthlyAllowance)}</div></div>
-          <div className="rb"><div className="rb-l">Housing Deduction</div><div className="rb-v t-r">−{SGD(emp.housingDeduction)}</div></div>
-          <div className="rb"><div className="rb-l">Other Deduction</div><div className="rb-v t-r">−{SGD(emp.otherDeduction)}</div></div>
-        </div>
-        <div style={{ marginTop: 10, padding: "9px 12px", borderRadius: 8, background: "var(--c-cyan-bg)", border: "1px solid rgba(11,125,160,0.15)", fontSize: 11, color: "var(--c-text3)" }}>
-          📌 Singapore MOM: OT cap 72h/month (Employment Act S.38) · SDL = (Basic+OT+Sun/PH) × 0.25% · CPF for SPRs/Citizens only
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderSalary = (emp: Employee) => (
-    <>
-      <div className="card">
-        <div className="card-hd">
-          <div className="card-t">Salary Ledger — All Months</div>
-          <span style={{ fontSize: 10, color: "var(--c-text3)" }}>{emp.salaryHistory.length} records</span>
-        </div>
-        <div style={{ overflowX: "auto" }}>
-          <table className="ltable">
-            <thead>
-              <tr>
-                <th>Month</th><th className="num">WD</th><th className="num">Normal Hrs</th>
-                <th className="num">OT Hrs</th><th className="num">72h OT</th>
-                <th className="num">Basic Pay</th><th className="num">OT Pay</th>
-                <th className="num">Sun/PH</th><th className="num">Incentive</th>
-                <th className="num">Allowances</th><th className="num">SDL</th>
-                <th className="num">Gross</th><th className="num">Deductions</th>
-                <th className="num">Net</th><th className="num">1st Half</th>
-                <th className="num">2nd Half</th><th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {emp.salaryHistory.map((s, i) => {
-                const isLast = i === emp.salaryHistory.length - 1;
-                const exOT = Math.max(0, s.totalOtHours - SG_OT_CAP);
-                return (
-                  <tr key={i} className={isLast ? "cur" : ""}>
-                    <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
-                      {monthLabel(s.month, s.year)}
-                      {isLast && <span className="cur-tag">Latest</span>}
-                    </td>
-                    <td className="num">{s.workingDays}</td>
-                    <td className="num">{s.normalWorkingHours}</td>
-                    <td className="num" style={{ color: exOT > 0 ? "var(--c-amber)" : undefined }}>{s.totalOtHours}</td>
-                    <td className="num t-p">{s.seventyTwoHourOT}</td>
-                    <td className="num">{fmtNum(s.earningHeads.basicPay)}</td>
-                    <td className="num t-g">{fmtNum(s.earningHeads.otNormalPay + s.earningHeads.otSaturdayPay)}</td>
-                    <td className="num t-g">{s.earningHeads.sundayPhPay > 0 ? fmtNum(s.earningHeads.sundayPhPay) : <span className="t-m">—</span>}</td>
-                    <td className="num t-p">{s.earningHeads.otIncentiveAllowance > 0 ? fmtNum(s.earningHeads.otIncentiveAllowance) : <span className="t-m">—</span>}</td>
-                    <td className="num t-c">{s.totalAllowances > 0 ? fmtNum(s.totalAllowances) : <span className="t-m">—</span>}</td>
-                    <td className="num t-m" style={{ fontSize: 10 }}>{fmtNum(s.earningHeads.sdl)}</td>
-                    <td className="num t-g" style={{ fontWeight: 700 }}>{fmtNum(s.gross)}</td>
-                    <td className="num t-r">−{fmtNum(s.totalDeductions)}</td>
-                    <td className="num" style={{ fontWeight: 800, color: "var(--c-green)" }}>{fmtNum(s.net)}</td>
-                    <td className="num t-m">{fmtNum(s.firstHalf)}</td>
-                    <td className="num t-m">{fmtNum(s.secondHalf)}</td>
-                    <td><span className={`bx bx-${s.status}`}>{s.status}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div className="card">
-        <div className="card-hd">
-          <div className="card-t">ERP Monthly Breakdown — Head-wise</div>
-          <span style={{ fontSize: 10, color: "var(--c-text3)" }}>Click to expand</span>
-        </div>
-        <div className="erp-list">
-          {emp.salaryHistory.slice().reverse().map((s, i) => {
-            const exOT = Math.max(0, s.totalOtHours - SG_OT_CAP);
-            return (
-              <div className="erp-item" key={i}>
-                <div className="erp-hdr" onClick={() => setExpandedIdx(expandedIdx === i ? null : i)}>
-                  <span className="erp-mon">{monthLabel(s.month, s.year)}</span>
-                  {exOT > 0 && <span className="bx bx-pending">OT excess</span>}
-                  {s.totalAllowances > 0 && <span className="bx bx-info">allowance</span>}
-                  <span className={`bx bx-${s.status}`}>{s.status}</span>
-                  <span className="erp-net">{SGD(s.net)}</span>
-                  <span style={{ color: "var(--c-text3)", marginLeft: 4 }}>{expandedIdx === i ? Icon.chevU : Icon.chevD}</span>
-                </div>
-                {expandedIdx === i && (
-                  <div className="erp-body">
-                    <div className="esec">
-                      <div className="esec-t">Work Hours</div>
-                      <div className="ekvg">
-                        {[["Working Days", s.workingDays], ["Saturdays", s.totalSaturdays], ["Normal Hrs", s.normalWorkingHours], ["OT Normal", s.otNormalHours], ["OT Saturday", s.otSaturdayHours], ["Total OT", s.totalOtHours], ["72h Cap", s.seventyTwoHourOT], ["Excess OT", exOT], ["Sun/PH Hrs", s.sundayPhHours]]
-                          .map(([k, v]) => <div className="ekv" key={k as string}><div className="k">{k}</div><div className={`v ${k === "Excess OT" && (v as number) > 0 ? "t-a" : k === "72h Cap" ? "t-p" : ""}`}>{v}</div></div>)}
-                      </div>
-                    </div>
-                    <div className="esec">
-                      <div className="esec-t">Earnings — Head-wise</div>
-                      <div className="ekvg">
-                        {[["💼 Basic Pay", s.earningHeads.basicPay, "t-g"], ["⏱ OT Normal", s.earningHeads.otNormalPay, "t-g"], ["📅 OT Saturday", s.earningHeads.otSaturdayPay, "t-g"], ["💡 OT Incentive", s.earningHeads.otIncentiveAllowance, "t-p"], ["🌟 Sun/PH Pay", s.earningHeads.sundayPhPay, "t-g"], ["📈 Excess OT", s.earningHeads.excessOTPay, "t-a"], ["🏥 MC Pay", s.earningHeads.mcPay, "t-g"], ["➕ Prorated Allow.", s.earningHeads.proratedAllowance, "t-c"]]
-                          .map(([k, v, cls]) => <div className="ekv" key={k as string}><div className="k">{k}</div><div className={`v ${cls}`}>{(v as number) > 0 ? `+${SGD(v as number)}` : "—"}</div></div>)}
-                      </div>
-                      <div className="etr"><span style={{ color: "var(--c-text3)" }}>Gross</span><span className="t-g" style={{ fontFamily: "var(--mono)" }}>{SGD(s.gross)}</span></div>
-                    </div>
-                    <div className="esec">
-                      <div className="esec-t">Deductions — Head-wise</div>
-                      <div className="ekvg">
-                        {[["🏠 Prorated Housing", s.deductionHeads.proratedHousingDeduction, "t-r"], ["📦 Prorated Other", s.deductionHeads.proratedOtherDeduction, "t-r"], ["✂️ General Ded.", s.deductionHeads.generalDeductions, "t-r"], ["📋 Loan Ded.", s.deductionHeads.loanDeduction, "t-r"], ["🔒 CPF Employee", s.deductionHeads.cpfEmployee, "t-r"], ["🏦 CPF Employer", s.deductionHeads.cpfEmployer, "t-r"], ["↩ Advance Rec.", s.deductionHeads.advanceRecovery, "t-r"], ["🏛 SDL", s.earningHeads.sdl, "t-m"]]
-                          .map(([k, v, cls]) => <div className="ekv" key={k as string}><div className="k">{k}</div><div className={`v ${cls}`}>{(v as number) > 0 ? `−${SGD(v as number)}` : "—"}</div></div>)}
-                      </div>
-                      <div className="etr"><span style={{ color: "var(--c-text3)" }}>Total Deducted</span><span className="t-r" style={{ fontFamily: "var(--mono)" }}>−{SGD(s.totalDeductions)}</span></div>
-                    </div>
-                    <div className="enet">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <div>
-                          <div className="enet-label">Net Payable</div>
-                          <div className="enet-formula">Gross {SGD(s.gross)} − Deductions {SGD(s.totalDeductions)}</div>
-                          <div className="enet-formula" style={{ marginTop: 2 }}>1st Half: {SGD(s.firstHalf)} · 2nd Half: {SGD(s.secondHalf)}</div>
-                        </div>
-                        <div className="enet-amt">{SGD(s.net)}</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </>
-  );
-
-  // ─── MAIN JSX ────────────────────────────────────────────────────────────
   return (
-    <>
-      <style>{css}</style>
+    <View style={styles.container}>
+      {/* ─── TOAST NOTIFICATION ─── */}
       {toast && (
-        <div className={`toast ${toast.type}`}>
-          {toast.type === "success" ? Icon.check : Icon.warn}
-          {toast.msg}
-        </div>
+        <View style={[styles.toastBox, { backgroundColor: toast.type === "danger" ? colors.rubyGlow : colors.goldGlow, borderColor: toast.type === "danger" ? colors.ruby : colors.gold, borderWidth: 1 }]}>
+          <Text style={{ fontSize: 13, color: toast.type === "danger" ? colors.ruby : colors.gold, fontWeight: "700" }}>
+            {toast.type === "danger" ? "🚨 " : "✨ "} {toast.msg}
+          </Text>
+        </View>
       )}
 
-      <div className="se">
-        {/* ── TOPBAR ── */}
-        <div className="se-top">
-          <div className="se-brand">
-            <div className="se-brand-pill">PAYROLL</div>
-            <div className="se-brand-name">Staff ERP · Singapore</div>
-          </div>
-          <div className="se-stats">
-            <div className="se-stat"><div className="se-stat-n" style={{ color: "var(--c-gold)" }}>{stats.total}</div><div className="se-stat-l">Total</div></div>
-            <div className="se-stat"><div className="se-stat-n" style={{ color: "var(--c-green)" }}>{stats.active}</div><div className="se-stat-l">Active</div></div>
-            <div className="se-stat"><div className="se-stat-n" style={{ color: "var(--c-text3)" }}>{stats.inactive}</div><div className="se-stat-l">Inactive</div></div>
-            <div className="se-stat"><div className="se-stat-n" style={{ color: "var(--c-amber)" }}>{stats.pending}</div><div className="se-stat-l">Pending</div></div>
-          </div>
-        </div>
+      {/* ─── HEADER / TOPBAR ─── */}
+      <View style={styles.topbar}>
+        <View style={styles.brandContainer}>
+          <View style={styles.brandBadge}>
+            <Text style={styles.brandBadgeText}>ERP</Text>
+          </View>
+          <Text style={styles.brandName}>Staff Registry · MOM Compliant</Text>
+        </View>
 
-        {/* ── BODY ── */}
-        <div className="se-body">
-          {/* Employee list */}
-          <div className="se-list">
-            <div className="se-list-tools">
-              <div className="se-search">
-                {Icon.search}
-                <input placeholder="Search name, ID, dept…" value={search} onChange={e => setSearch(e.target.value)} />
-                {search && <button className="ibtn" onClick={() => setSearch("")} style={{ padding: 2 }}>{Icon.close}</button>}
-              </div>
-              <div className="se-filters">
-                {[["all", "All"], ["active", "Active"], ["inactive", "Inactive"]].map(([f, l]) => (
-                  <button key={f} className={`se-chip${filter === f ? " on" : ""}`} onClick={() => setFilter(f as FilterType)}>{l}</button>
-                ))}
-              </div>
-            </div>
-            <div className="se-list-bar">
-              <button className="btn p sm" onClick={openCreate}>{Icon.plus} <span>Add</span></button>
-              <span className="se-cnt">{filtered.length} records</span>
-            </div>
-            <div className="se-scroll">
-              {filtered.length === 0 && (
-                <div style={{ padding: "24px 12px", textAlign: "center", fontSize: 11, color: "var(--c-text3)" }}>No employees found</div>
+        <View style={styles.statsContainer}>
+          <View style={styles.statItem}><Text style={styles.statNumber}>{stats.total}</Text><Text style={styles.statLabel}>Total</Text></View>
+          <View style={styles.statItem}><Text style={[styles.statNumber, { color: colors.emerald }]}>{stats.active}</Text><Text style={styles.statLabel}>Active</Text></View>
+          <View style={styles.statItem}><Text style={[styles.statNumber, { color: colors.textMuted }]}>{stats.inactive}</Text><Text style={styles.statLabel}>Inactive</Text></View>
+          <View style={[styles.statItem, { borderRightWidth: 0 }]}><Text style={[styles.statNumber, { color: colors.amber }]}>{stats.pending}</Text><Text style={styles.statLabel}>Pending</Text></View>
+        </View>
+      </View>
+
+      {/* ─── BODY LAYOUT (Web split-pane vs Mobile vertical card stacks) ─── */}
+      <View style={styles.body}>
+        {/* Render Left Sidebar only when it's desktop OR when no employee is selected on mobile */}
+        {(!isMobile || selId === null) && (
+          <View style={isMobile ? styles.sidebarMobile : styles.sidebar}>
+            <View style={styles.sidebarHeader}>
+              <View style={styles.searchContainer}>
+                <TextInput
+                  placeholder="Search name, ID, dept..."
+                  placeholderTextColor={colors.textMuted}
+                  value={search}
+                  onChangeText={setSearch}
+                  style={styles.searchInput}
+                />
+                {search.length > 0 && (
+                  <TouchableOpacity onPress={() => setSearch("")} style={{ padding: 4 }}>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: "700" }}>✕</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <View style={styles.filterContainer}>
+                {[
+                  ["all", "All"],
+                  ["active", "Active"],
+                  ["inactive", "Inactive"]
+                ].map(([f, label]) => {
+                  const isActive = filter === f;
+                  return (
+                    <TouchableOpacity
+                      key={f}
+                      activeOpacity={0.7}
+                      onPress={() => setFilter(f as FilterType)}
+                      style={[styles.filterChip, isActive ? styles.filterChipActive : null]}
+                    >
+                      <Text style={[styles.filterChipText, isActive ? styles.filterChipTextActive : null]}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.sidebarToolbar}>
+              <TouchableOpacity onPress={openCreate} style={styles.actionBtn}>
+                <Text style={styles.actionBtnText}>➕ Add Staff</Text>
+              </TouchableOpacity>
+              <Text style={styles.empCountText}>{filtered.length} records</Text>
+            </View>
+
+            <ScrollView 
+              scrollEventThrottle={16}
+              onScroll={handleListScroll}
+              style={{ flex: 1 }}
+            >
+              {visibleEmps.length === 0 ? (
+                <View style={{ padding: spacing.xl, alignItems: "center" }}>
+                  <Text style={{ fontSize: 12, color: colors.textMuted }}>No employees found</Text>
+                </View>
+              ) : (
+                visibleEmps.map((emp) => {
+                  const av = initialsColor(emp.id);
+                  const isSelected = selId === emp.id;
+                  const latest = emp.salaryHistory?.at(-1);
+                  return (
+                    <TouchableOpacity
+                      key={emp.id}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setSelId(emp.id);
+                        setTab("overview");
+                        setExpandedIdx(null);
+                      }}
+                      style={[styles.employeeRow, isSelected ? styles.employeeRowActive : null]}
+                    >
+                      <View style={[styles.avatarInitialsCircle, { backgroundColor: av.bg }]}>
+                        <Text style={[styles.avatarInitialsText, { color: av.color }]}>
+                          {initials(emp)}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.fieldValue, { fontSize: 13 }]} numberOfLines={1}>
+                          {fullName(emp)}
+                        </Text>
+                        <Text style={[styles.statLabel, { fontSize: 9, marginTop: 1 }]} numberOfLines={1}>
+                          {emp.id} · {emp.designation}
+                        </Text>
+                        {latest && (
+                          <Text style={{ fontSize: 9, color: netPayColor(latest.net, colors), fontWeight: "700", marginTop: 1 }}>
+                            {fmtCurrency(latest.net, emp.country)}
+                          </Text>
+                        )}
+                      </View>
+                      {latest?.status === "pending" && (
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.amber, marginRight: 4 }} />
+                      )}
+                      <View style={[styles.empStatusDot, { backgroundColor: emp.status === "active" ? colors.emerald : colors.textMuted }]} />
+                      {emp.country && COUNTRIES[emp.country] && (
+                        <Text style={{ fontSize: 14, marginLeft: 2 }}>
+                          {COUNTRIES[emp.country].flag}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
               )}
-              {filtered.map(emp => {
-                const av = getAvatar(emp.id);
-                const latest = emp.salaryHistory?.at(-1);
-                return (
-                  <div key={emp.id} className={`se-row${selId === emp.id ? " sel" : ""}`}
-                    onClick={() => { setSelId(emp.id); setTab("overview"); setExpandedIdx(null); }}>
-                    <div className="se-av" style={{ background: av.bg, color: av.color }}>{initials(emp)}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="se-rname">{fullName(emp)}</div>
-                      <div className="se-rsub">{emp.id} · {emp.designation}</div>
-                    </div>
-                    {latest?.status === "pending" && <div style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--c-amber)", flexShrink: 0 }} />}
-                    <div className={`se-dot ${emp.status}`} />
-                    {emp.country && COUNTRIES[emp.country] && (
-                      <span style={{ fontSize: 13, flexShrink: 0, lineHeight: 1 }} title={COUNTRIES[emp.country].name}>{COUNTRIES[emp.country].flag}</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+            </ScrollView>
+          </View>
+        )}
 
-          {/* Detail panel */}
-          <div className="se-detail">
+        {/* Render Right Details Panel (Desktop side-by-side or Mobile full-screen when selected) */}
+        {(!isMobile || selId !== null) && (
+          <View style={styles.detailPane}>
             {!selEmp ? (
-              <div className="se-empty">
-                <div className="se-empty-icon">{Icon.user}</div>
-                <div className="se-empty-h">Select a Team Member</div>
-                <div className="se-empty-s">View full salary breakdown with Singapore MOM logic — OT cap, SDL, CPF, prorated allowances and all head-wise deductions.</div>
-                <div style={{ marginTop: 16, display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  {[["💹", "Head-wise Earnings", "var(--c-green)"], ["📉", "Head-wise Deductions", "var(--c-red)"], ["⏱", "72h OT Cap (MOM)", "var(--c-purple)"], ["➕", "Prorated Allowances", "var(--c-cyan)"]]
-                    .map(([i, l, c]) => <div key={l as string} className="info-chip" style={{ color: c as string }}><span>{i}</span>{l}</div>)}
-                </div>
-              </div>
-            ) : (() => {
-              const av = getAvatar(selEmp.id);
-              const latest = selEmp.salaryHistory?.at(-1);
-              return (
-                <>
-                  <div className="se-dh">
-                    <div className="se-dt">
-                      <div className="se-d-av" style={{ background: av.bg, color: av.color }}>{initials(selEmp)}</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="se-dname">{fullName(selEmp)}</div>
-                        <div className="se-dsub">{selEmp.designation} · {selEmp.department} · {selEmp.company}</div>
-                        <div className="se-dbadges">
-                          <span className={`bx bx-${selEmp.status}`}>{selEmp.status}</span>
-                          <span className="bx bx-info">{selEmp.employmentType}</span>
-                          {latest && <span className={`bx bx-${latest.status}`}>Salary: {latest.status}</span>}
-                          {selEmp.monthlyAllowance > 0 && <span className="bx bx-gold">Allowance: {SGD(selEmp.monthlyAllowance)}</span>}
-                          <span className="bx-mono">{selEmp.id}</span>
-                        </div>
-                      </div>
-                      <div className="se-dact">
-                        <button className="btn sm" onClick={openEdit}>{Icon.edit} Edit</button>
-                        <button className={`btn sm ${selEmp.status === "active" ? "" : "g"}`} onClick={() => toggleStatus(selEmp.id)}>
-                          {selEmp.status === "active" ? "Deactivate" : "Activate"}
-                        </button>
-                        <button className="btn d sm" onClick={() => setModal("delete")}>{Icon.trash}</button>
-                      </div>
-                    </div>
-                    <div className="se-tabs">
-                      {[["overview", "Overview"], ["personal", "Personal"], ["employment", "Employment"], ["salary", "Salary & ERP"]].map(([id, l]) => (
-                        <button key={id} className={`se-tab${tab === id ? " on" : ""}`} onClick={() => setTab(id as TabType)}>{l}</button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="se-db">
-                    {tab === "overview" && renderOverview(selEmp)}
-                    {tab === "personal" && renderPersonal(selEmp)}
-                    {tab === "employment" && renderEmployment(selEmp)}
-                    {tab === "salary" && renderSalary(selEmp)}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      </div>
+              <View style={styles.emptyState}>
+                {/* Marketing hero — eye-catching empty state */}
+                <View style={{
+                  width: "100%",
+                  maxWidth: 480,
+                  alignItems: "center",
+                  gap: spacing.loose,
+                }}>
+                  {/* Icon cluster */}
+                  <View style={{ position: "relative", width: 120, height: 120, alignItems: "center", justifyContent: "center" }}>
+                    <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: `${colors.gold}10`, borderWidth: 1.5, borderColor: `${colors.gold}25`, alignItems: "center", justifyContent: "center" }}>
+                      <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: `${colors.gold}18`, borderWidth: 1.5, borderColor: `${colors.gold}35`, alignItems: "center", justifyContent: "center" }}>
+                        <Text style={{ fontSize: 40 }}>👥</Text>
+                      </View>
+                    </View>
+                    {/* Floating accent dots */}
+                    <View style={{ position: "absolute", top: 8, right: 4, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.emerald, borderWidth: 2, borderColor: colors.bgCard, alignItems: "center", justifyContent: "center" }}>
+                      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" }} />
+                    </View>
+                    <View style={{ position: "absolute", bottom: 10, left: 6, width: 14, height: 14, borderRadius: 7, backgroundColor: colors.sapphire, borderWidth: 2, borderColor: colors.bgCard }} />
+                    <View style={{ position: "absolute", top: 20, left: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.amber, borderWidth: 2, borderColor: colors.bgCard }} />
+                  </View>
+
+                  {/* Headline */}
+                  <View style={{ alignItems: "center", gap: 8 }}>
+                    <Text style={{ fontSize: 22, fontWeight: "900", color: colors.textPrimary, textAlign: "center", letterSpacing: -0.5 }}>
+                      Select a Team Member
+                    </Text>
+                    <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: "center", lineHeight: 20, maxWidth: 340 }}>
+                      View full salary ledger compliant with Singapore MOM employment caps, basic hours, pro-rated bonuses, and statutory deductions.
+                    </Text>
+                  </View>
+
+                  {/* Feature pills */}
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
+                    {[
+                      { icon: "💰", label: "Live Payroll Engine", color: colors.gold },
+                      { icon: "📊", label: "ERP Head-wise Breakdown", color: colors.sapphire },
+                      { icon: "🏛", label: "CPF / SDL Compliant", color: colors.emerald },
+                      { icon: "⏱", label: "OT Cap Monitoring", color: colors.amber },
+                      { icon: "🌍", label: "195+ Countries", color: colors.violet },
+                      { icon: "📋", label: "6-Month Ledger", color: colors.teal },
+                    ].map(({ icon, label, color }) => (
+                      <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: `${color}12`, borderWidth: 1, borderColor: `${color}30` }}>
+                        <Text style={{ fontSize: 11 }}>{icon}</Text>
+                        <Text style={{ fontSize: 10, fontWeight: "700", color }}>{label}</Text>
+                      </View>
+                    ))}
+                  </View>
+
+                  {/* CTA hint */}
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: spacing.loose, paddingVertical: spacing.base, borderRadius: radiusSm, backgroundColor: colors.bg2, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 14 }}>◀</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                      Choose an employee from the list on the left to get started
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <View style={{ flex: 1 }}>
+                {/* Detail header banner */}
+                <View style={styles.detailHeader}>
+                  {isMobile && (
+                    <TouchableOpacity onPress={() => setSelId(null)} style={[styles.actionBtnSec, { alignSelf: "flex-start", marginBottom: spacing.base }]}>
+                      <Text style={styles.actionBtnSecText}>◀ Back to List</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <View style={styles.detailHeaderMeta}>
+                    <View style={[styles.avatarInitialsCircle, { width: 50, height: 50, borderRadius: radius, backgroundColor: initialsColor(selEmp.id).bg }]}>
+                      <Text style={{ fontSize: 16, fontWeight: "900", color: initialsColor(selEmp.id).color }}>
+                        {initials(selEmp)}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 18, fontWeight: "800", color: colors.textPrimary }} numberOfLines={1}>{fullName(selEmp)}</Text>
+                      <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>{selEmp.designation} · {selEmp.department} · {selEmp.company}</Text>
+                      <View style={styles.detailBadgesRow}>
+                        <View style={[styles.pillBadge, badgeStyle(selEmp.status)]}>
+                          <Text style={{ fontSize: 8, color: badgeStyle(selEmp.status).color }}>{selEmp.status}</Text>
+                        </View>
+                        <View style={[styles.pillBadge, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                          <Text style={{ fontSize: 8, color: colors.textSecondary }}>{selEmp.employmentType}</Text>
+                        </View>
+                        {selEmp.monthlyAllowance > 0 && (
+                          <View style={[styles.pillBadge, badgeStyle("pending")]}>
+                            <Text style={{ fontSize: 8, color: colors.gold }}>Allowance: {fmtCurrency(selEmp.monthlyAllowance, selEmp.country)}</Text>
+                          </View>
+                        )}
+                        <View style={[styles.pillBadge, { backgroundColor: colors.bg2, borderColor: colors.border }]}>
+                          <Text style={{ fontSize: 8, fontFamily: typography.fontMono, color: colors.textMuted }}>{selEmp.id}</Text>
+                        </View>
+                      </View>
+                    </View>
+                    {!isMobile && (
+                      <View style={{ flexDirection: "row", gap: 6 }}>
+                        <TouchableOpacity onPress={openEdit} style={styles.actionBtnSec}>
+                          <Text style={styles.actionBtnSecText}>✏️ Edit</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => toggleStatus(selEmp.id)} style={styles.actionBtnSec}>
+                          <Text style={styles.actionBtnSecText}>{selEmp.status === "active" ? "Deactivate" : "Activate"}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => setModal("delete")} style={styles.actionBtnRuby}>
+                          <Text style={styles.actionBtnRubyText}>🗑️</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Actions row for mobile stacked layout */}
+                  {isMobile && (
+                    <View style={{ flexDirection: "row", gap: 6, marginBottom: spacing.base }}>
+                      <TouchableOpacity onPress={openEdit} style={[styles.actionBtnSec, { flex: 1 }]}>
+                        <Text style={styles.actionBtnSecText}>✏️ Edit Profile</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => toggleStatus(selEmp.id)} style={[styles.actionBtnSec, { flex: 1.5 }]}>
+                        <Text style={styles.actionBtnSecText}>{selEmp.status === "active" ? "Deactivate" : "Activate"}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setModal("delete")} style={[styles.actionBtnRuby, { flex: 0.5 }]}>
+                        <Text style={styles.actionBtnRubyText}>🗑️</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {/* Details view Tab navigation */}
+                  <View style={styles.detailTabContainer}>
+                    {[
+                      ["overview", "Overview"],
+                      ["personal", "Personal"],
+                      ["employment", "Employment"],
+                      ["salary", "Salary & ERP"]
+                    ].map(([id, label]) => {
+                      const isActive = tab === id;
+                      return (
+                        <TouchableOpacity
+                          key={id}
+                          activeOpacity={0.7}
+                          onPress={() => setTab(id as TabType)}
+                          style={[styles.detailTab, isActive ? styles.detailTabActive : null]}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: "800", color: isActive ? colors.gold : colors.textMuted }}>
+                            {label}
+                          </Text>
+                          {isActive && <View style={styles.detailTabIndicator} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* Lazy rendered tab contents */}
+                <ScrollView style={{ flex: 1, padding: spacing.loose }}>
+                  {tab === "overview" && renderOverview(selEmp)}
+                  {tab === "personal" && renderPersonal(selEmp)}
+                  {tab === "employment" && renderEmployment(selEmp)}
+                  {tab === "salary" && <SalaryTab
+                    emp={selEmp}
+                    styles={styles}
+                    colors={colors}
+                    spacing={spacing}
+                    isMobile={isMobile}
+                    badgeStyle={badgeStyle}
+                    expandedIdx={expandedIdx}
+                    setExpandedIdx={setExpandedIdx}
+                    radiusSm={radiusSm}
+                    radiusXs={radiusXs}
+                  />}
+                </ScrollView>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
 
       {/* ══════════════════════════════════════════════════════════
-          CREATE / EDIT  —  WIZARD MODAL
+          CREATE / EDIT — WIZARD OVERLAY MODAL
       ══════════════════════════════════════════════════════════ */}
-      {(modal === "create" || modal === "edit") && (() => {
-        const step = WIZARD_STEPS[wizardStep - 1];
-        return (
-          <div className="mbg" onClick={() => { setModal(null); setWizardStep(1); }}>
-            <div
-              className="modal wiz-modal"
-              style={{ "--wiz-accent": step.accent, "--wiz-accent-bg": step.accentBg, "--wiz-accent-rgb": step.accentRgb } as CSSProperties}
-              onClick={e => e.stopPropagation()}
-            >
-              {/* Wizard header */}
-              <div className="wiz-head">
-                <div className="wiz-head-left">
-                  <div className="wiz-head-icon">{modal === "create" ? "👤" : "✏️"}</div>
-                  <div className="wiz-head-info">
-                    <div className="wiz-head-title">
-                      {modal === "create" ? "Register New Employee" : `Edit — ${fullName(form)}`}
-                    </div>
-                    <div className="wiz-head-sub">
-                      {modal === "create" ? "Complete all 7 steps to register" : "Update employee information"}
-                    </div>
-                  </div>
-                </div>
-                <div className="wiz-head-right">
-                  <div className="wiz-prog-wrap">
-                    <div className="wiz-prog-label">Progress</div>
-                    <div className="wiz-prog-bar">
-                      <div className="wiz-prog-fill" style={{ width: `${Math.round((wizardStep / 7) * 100)}%` }} />
-                    </div>
-                    <div className="wiz-prog-pct">{wizardStep} / 7 Steps</div>
-                  </div>
-                  <button className="wiz-close-btn" onClick={() => { setModal(null); setWizardStep(1); }}>{Icon.close}</button>
-                </div>
-              </div>
+      {(modal === "create" || modal === "edit") && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setModal(null)}
+        >
+          <View style={styles.modalBackground}>
+            <View style={styles.modalCard}>
+              <View style={styles.modalCardHeader}>
+                <View>
+                  <Text style={styles.modalTitle}>{modal === "create" ? "👤 Register New Employee" : `✏️ Edit Profile`}</Text>
+                  <Text style={styles.modalSub}>{modal === "create" ? "Complete all onboarding wizard steps" : `Modify record values`}</Text>
+                </View>
+                <View style={{ alignItems: "flex-end" }}>
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: colors.gold }}>Step {wizardStep} of 7</Text>
+                  <View style={{ width: 100, height: 4, backgroundColor: colors.bg2, borderRadius: 2, overflow: "hidden", marginTop: 4 }}>
+                    <View style={{ width: `${Math.round((wizardStep / 7) * 100)}%`, height: "100%", backgroundColor: colors.gold }} />
+                  </View>
+                </View>
+              </View>
 
-              {/* Wizard sidebar + step content */}
+              {/* Steps forms rendering */}
               {renderWizardForm()}
 
-              {/* Wizard footer / navigation */}
-              <div className="wiz-foot">
-                <div style={{ display: "flex", alignItems: "center" }}>
-                  <div className="wiz-dots">
-                    {WIZARD_STEPS.map(s => (
-                      <div
-                        key={s.id}
-                        className={`wiz-dot${wizardStep === s.id ? " active" : ""}${wizardStep > s.id ? " done" : ""}`}
-                        onClick={() => setWizardStep(s.id)}
-                        title={s.label}
-                      />
-                    ))}
-                  </div>
-                  <div className="wiz-counter">
-                    {String(wizardStep).padStart(2, "0")} / 07
-                  </div>
-                </div>
-                <div className="wiz-nav-btns">
-                  {wizardStep > 1 && (
-                    <button className="wiz-btn-back" onClick={() => setWizardStep(p => p - 1)}>
-                      {Icon.arrowL} Back
-                    </button>
-                  )}
-                  {wizardStep < 7 ? (
-                    <button className="wiz-btn-next" onClick={() => setWizardStep(p => p + 1)}>
-                      Next {Icon.arrowR}
-                    </button>
-                  ) : (
-                    <button className="wiz-btn-finish" onClick={modal === "create" ? doCreate : doUpdate}>
-                      {Icon.check} {modal === "create" ? "Register Employee" : "Save Changes"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+              <View style={styles.modalFooter}>
+                <View style={{ flex: 1, flexDirection: "row", gap: 4 }}>
+                  {Array.from({ length: 7 }, (_, idx) => (
+                    <View key={idx} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: wizardStep === idx + 1 ? colors.gold : colors.border }} />
+                  ))}
+                </View>
+                <TouchableOpacity onPress={() => setModal(null)} style={styles.actionBtnSec}>
+                  <Text style={styles.actionBtnSecText}>Cancel</Text>
+                </TouchableOpacity>
+                {wizardStep > 1 && (
+                  <TouchableOpacity onPress={() => setWizardStep(p => p - 1)} style={styles.actionBtnSec}>
+                    <Text style={styles.actionBtnSecText}>◀ Back</Text>
+                  </TouchableOpacity>
+                )}
+                {wizardStep < 7 ? (
+                  <TouchableOpacity onPress={() => setWizardStep(p => p + 1)} style={styles.actionBtn}>
+                    <Text style={styles.actionBtnText}>Next ▶</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity onPress={modal === "create" ? doCreate : doUpdate} style={styles.actionBtn}>
+                    <Text style={styles.actionBtnText}>✓ Save & Commit</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
 
-      {/* ══════════════════════════════════════════════════════════
-          DELETE MODAL
-      ══════════════════════════════════════════════════════════ */}
+      {/* ─── DELETE MODAL ─── */}
       {modal === "delete" && selEmp && (
-        <div className="mbg" onClick={() => setModal(null)}>
-          <div className="modal sm" onClick={e => e.stopPropagation()}>
-            <div className="mhd">
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div className="mhd-icon" style={{ background: "var(--c-red-bg)", border: "1px solid rgba(192,57,43,0.2)" }}>🗑️</div>
-                <div>
-                  <div className="mt">Confirm Deletion</div>
-                  <div className="ms">This action cannot be undone</div>
-                </div>
-              </div>
-              <button className="ibtn" onClick={() => setModal(null)}>{Icon.close}</button>
-            </div>
-            <div className="mb">
-              <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ color: "var(--c-red)" }}>{Icon.warn}</div>
-                <p style={{ fontSize: 13, lineHeight: 1.7, color: "var(--c-text2)", margin: 0 }}>
-                  Permanently delete <strong style={{ color: "var(--c-text)" }}>{fullName(selEmp)}</strong> ({selEmp.id}) and all salary records? This cannot be undone.
-                </p>
-              </div>
-            </div>
-            <div className="mf">
-              <button className="btn" onClick={() => setModal(null)}>Cancel</button>
-              <button className="btn d" onClick={doDelete}>{Icon.trash} Delete permanently</button>
-            </div>
-          </div>
-        </div>
+        <Modal visible transparent animationType="fade" onRequestClose={() => setModal(null)}>
+          <View style={styles.modalBackground}>
+            <View style={[styles.modalCard, { maxWidth: 400 }]}>
+              <View style={styles.modalCardHeader}>
+                <Text style={styles.modalTitle}>Confirm Deletion</Text>
+                <TouchableOpacity onPress={() => setModal(null)} style={{ padding: 4 }}><Text style={{ color: colors.textSecondary }}>✕</Text></TouchableOpacity>
+              </View>
+              <View style={{ padding: spacing.loose, gap: spacing.base }}>
+                <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 1.6 }}>
+                  Are you absolutely sure you want to permanently delete <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{fullName(selEmp)}</Text> ({selEmp.id}) from the registry?
+                </Text>
+                <Text style={{ fontSize: 11, color: colors.ruby, fontWeight: "700" }}>⚠️ This action is permanent and cannot be undone.</Text>
+              </View>
+              <View style={styles.modalFooter}>
+                <TouchableOpacity onPress={() => setModal(null)} style={styles.actionBtnSec}>
+                  <Text style={styles.actionBtnSecText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={doDelete} style={styles.actionBtnRuby}>
+                  <Text style={styles.actionBtnRubyText}>🗑️ Yes, Delete</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       )}
 
-      {/* ══════════════════════════════════════════════════════════
-          PROCESS SALARY MODAL
-      ══════════════════════════════════════════════════════════ */}
+      {/* ─── PROCESS SALARY MODAL ─── */}
       {modal === "salary" && selEmp && (
-        <div className="mbg" onClick={() => setModal(null)}>
-          <div className="modal xl" onClick={e => e.stopPropagation()}>
-            <div className="mhd">
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div className="mhd-icon">💰</div>
-                <div>
-                  <div className="mt">Process Salary</div>
-                  <div className="ms">
-                    {fullName(selEmp)} · {(COUNTRIES[selEmp.country || "SG"] || COUNTRIES["SG"]).flag} {(COUNTRIES[selEmp.country || "SG"] || COUNTRIES["SG"]).currency} · {(COUNTRIES[selEmp.country || "SG"] || COUNTRIES["SG"]).statLabel} Compliant
-                  </div>
-                </div>
-              </div>
-              <button className="ibtn" onClick={() => setModal(null)}>{Icon.close}</button>
-            </div>
-            <div className="mb">{renderSalaryForm()}</div>
-            <div className="mf">
-              <button className="btn" onClick={() => setModal(null)}>Cancel</button>
-              <button className="btn p" onClick={processSalary}>{Icon.check} Confirm & Process</button>
-            </div>
-          </div>
-        </div>
+        <Modal visible transparent animationType="slide" onRequestClose={() => setModal(null)}>
+          <View style={styles.modalBackground}>
+            <View style={[styles.modalCard, { maxWidth: 640 }]}>
+              <View style={styles.modalCardHeader}>
+                <View>
+                  <Text style={styles.modalTitle}>💰 Process Monthly Salary</Text>
+                  <Text style={styles.modalSub}>{fullName(selEmp)} · SG compliant formulas</Text>
+                </View>
+                <TouchableOpacity onPress={() => setModal(null)} style={{ padding: 4 }}><Text style={{ color: colors.textSecondary, fontSize: 16 }}>✕</Text></TouchableOpacity>
+              </View>
+              {renderSalaryForm()}
+              <View style={styles.modalFooter}>
+                <TouchableOpacity onPress={() => setModal(null)} style={styles.actionBtnSec}>
+                  <Text style={styles.actionBtnSecText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={processSalary} style={styles.actionBtn}>
+                  <Text style={styles.actionBtnText}>✓ Process & Pay</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       )}
 
-      {/* ══════════════════════════════════════════════════════════
-          ALLOWANCE / DEDUCTION INFO MODAL
-      ══════════════════════════════════════════════════════════ */}
+      {/* ─── ALLOWANCE / DEDUCTION DETAILS MODAL ─── */}
       {modal === "allowance" && selEmp && (() => {
         const latest = selEmp.salaryHistory?.at(-1);
         if (!latest) return null;
         return (
-          <div className="mbg" onClick={() => setModal(null)}>
-            <div className="modal md" onClick={e => e.stopPropagation()}>
-              <div className="mhd">
-                <div>
-                  <div className="mt">Allowance & Deduction Summary</div>
-                  <div className="ms">{fullName(selEmp)} · {monthLabel(latest.month, latest.year)}</div>
-                </div>
-                <button className="ibtn" onClick={() => setModal(null)}>{Icon.close}</button>
-              </div>
-              <div className="mb">
-                <div style={{ marginBottom: 14 }}>
-                  <div style={{ fontSize: 9, fontWeight: 800, color: "var(--c-text3)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 8 }}>Allowances (Pro-rated)</div>
-                  {[["Monthly Allowance (base)", SGD(selEmp.monthlyAllowance)], ["Total Workdays of Month", `${latest.totalWorkdaysOfMonth} days`], ["Days Worked", `${latest.workingDays} days`], ["Prorated Factor", `${latest.workingDays}/${latest.totalWorkdaysOfMonth} = ${(latest.workingDays / latest.totalWorkdaysOfMonth * 100).toFixed(1)}%`], ["Prorated Allowance (paid)", SGD(latest.earningHeads.proratedAllowance)]]
-                    .map(([k, v]) => (
-                      <div key={k as string} style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", borderBottom: "1px solid var(--c-border)", fontSize: 12 }}>
-                        <span style={{ color: "var(--c-text2)" }}>{k}</span>
-                        <span style={{ fontFamily: "var(--mono)", fontWeight: 700, color: "var(--c-cyan)" }}>{v}</span>
-                      </div>
+          <Modal visible transparent animationType="fade" onRequestClose={() => setModal(null)}>
+            <View style={styles.modalBackground}>
+              <View style={[styles.modalCard, { maxWidth: 460 }]}>
+                <View style={styles.modalCardHeader}>
+                  <Text style={styles.modalTitle}>🎁 Allowance & Deduction Summary</Text>
+                  <TouchableOpacity onPress={() => setModal(null)} style={{ padding: 4 }}><Text style={{ color: colors.textSecondary }}>✕</Text></TouchableOpacity>
+                </View>
+                <ScrollView style={{ maxHeight: 400, padding: spacing.loose }} contentContainerStyle={{ gap: spacing.base }}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.teal, textTransform: "uppercase" }}>Fixed Allowances (Pro-rated)</Text>
+                  <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radiusSm, backgroundColor: colors.bg2, padding: spacing.base, gap: 4 }}>
+                    {[
+                      ["Monthly Allowance (Base)", fmtCurrency(selEmp.monthlyAllowance, selEmp.country)],
+                      ["Days Worked This Month", `${latest.workingDays} days`],
+                      ["Prorated Factor", `${latest.workingDays}/${latest.totalWorkdaysOfMonth}`],
+                      ["Pro-rated Allowance (Paid)", fmtCurrency(latest.earningHeads.proratedAllowance, selEmp.country)]
+                    ].map(([k, v]) => (
+                      <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 }}>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}>{k}</Text>
+                        <Text style={[styles.fieldValueMono, { color: colors.teal }]}>{v}</Text>
+                      </View>
                     ))}
-                </div>
-                <div>
-                  <div style={{ fontSize: 9, fontWeight: 800, color: "var(--c-text3)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 8 }}>Deductions (Pro-rated)</div>
-                  {[["Housing Deduction (base)", SGD(selEmp.housingDeduction)], ["Other Deduction (base)", SGD(selEmp.otherDeduction)], ["Prorated Housing (deducted)", SGD(latest.deductionHeads.proratedHousingDeduction)], ["Prorated Other (deducted)", SGD(latest.deductionHeads.proratedOtherDeduction)]]
-                    .map(([k, v]) => (
-                      <div key={k as string} style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", borderBottom: "1px solid var(--c-border)", fontSize: 12 }}>
-                        <span style={{ color: "var(--c-text2)" }}>{k}</span>
-                        <span style={{ fontFamily: "var(--mono)", fontWeight: 700, color: "var(--c-red)" }}>{v}</span>
-                      </div>
+                  </View>
+                  
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.ruby, textTransform: "uppercase", marginTop: spacing.tight }}>Fixed Deductions (Pro-rated)</Text>
+                  <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radiusSm, backgroundColor: colors.bg2, padding: spacing.base, gap: 4 }}>
+                    {[
+                      ["Housing Deduction (Base)", fmtCurrency(selEmp.housingDeduction, selEmp.country)],
+                      ["Pro-rated Housing (Deducted)", fmtCurrency(latest.deductionHeads.proratedHousingDeduction, selEmp.country)],
+                      ["Other Deduction (Base)", fmtCurrency(selEmp.otherDeduction, selEmp.country)],
+                      ["Pro-rated Other (Deducted)", fmtCurrency(latest.deductionHeads.proratedOtherDeduction, selEmp.country)]
+                    ].map(([k, v]) => (
+                      <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 }}>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}>{k}</Text>
+                        <Text style={[styles.fieldValueMono, { color: colors.ruby }]}>{v}</Text>
+                      </View>
                     ))}
-                </div>
-                <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 8, background: "var(--c-cyan-bg)", border: "1px solid rgba(11,125,160,0.15)", fontSize: 11, color: "var(--c-text3)" }}>
-                  📌 Formula: Prorated = (WorkingDays ÷ TotalWorkdaysOfMonth) × MonthlyAmount<br />
-                  e.g. {latest.workingDays} / {latest.totalWorkdaysOfMonth} × {SGD(selEmp.monthlyAllowance)} = {SGD(latest.earningHeads.proratedAllowance)}
-                </div>
-              </div>
-              <div className="mf">
-                <button className="btn" onClick={() => setModal(null)}>Close</button>
-                <button className="btn p" onClick={() => setModal("salary")}>Process New Salary</button>
-              </div>
-            </div>
-          </div>
+                  </View>
+                </ScrollView>
+                <View style={styles.modalFooter}>
+                  <TouchableOpacity onPress={() => setModal(null)} style={styles.actionBtnSec}>
+                    <Text style={styles.actionBtnSecText}>Close</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModal("salary")} style={styles.actionBtn}>
+                    <Text style={styles.actionBtnText}>💵 Adjust Payroll</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
         );
       })()}
-    </>
+    </View>
   );
 }

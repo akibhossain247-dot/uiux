@@ -1,13 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  View, Text, StyleSheet, Dimensions, Platform,
-  Animated, Easing
+  View, Text, StyleSheet, Platform,
+  Animated, Easing, useWindowDimensions
 } from 'react-native';
 import { useScrollReveal } from '@/shared/hooks/useScrollReveal';
-
-const { width } = Dimensions.get('window');
-const isMobile = width < 701;
-const isTablet = width >= 701 && width < 960;
 
 const C = {
   gold:    '#C9A227',
@@ -47,6 +43,10 @@ function useReveal(delay = 0) {
 }
 
 function Card({ num, title, desc, delay }) {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 701;
+  const isTablet = width >= 701 && width < 960;
+
   const reveal = useReveal(delay);
   const hovered = useRef(new Animated.Value(0)).current;
   const barWidth = useRef(new Animated.Value(20)).current;
@@ -90,8 +90,15 @@ function Card({ num, title, desc, delay }) {
       <Animated.View style={[styles.cornerBR, { opacity: cornerOpacity }]} />
 
       {/* Content */}
-      <View style={styles.cardInner}>
-        <Animated.Text style={[styles.num, { color: numColor }]}>{num}</Animated.Text>
+      <View style={[styles.cardInner, {
+        paddingVertical: isMobile ? 24 : 36,
+        paddingHorizontal: isMobile ? 18 : 30,
+      }]}>
+        <Animated.Text style={[styles.num, {
+          color: numColor,
+          fontSize: isMobile ? 56 : 72,
+          lineHeight: isMobile ? 56 : 72,
+        }]}>{num}</Animated.Text>
         <Animated.Text style={[styles.cardTitle, { color: titleColor }]}>{title}</Animated.Text>
         <Animated.View style={[styles.bar, { width: barWidth }]} />
         <Text style={styles.cardDesc}>{desc}</Text>
@@ -101,6 +108,9 @@ function Card({ num, title, desc, delay }) {
 }
 
 export default function WhyChooseUs() {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 701;
+
   const eyebrow  = useReveal(50);
   const headline = useReveal(150);
   const subline  = useReveal(250);
@@ -111,7 +121,10 @@ export default function WhyChooseUs() {
       {/* Animated particle network — web only */}
       {Platform.OS === 'web' && <canvas id="sp-bg" style={styles.canvas} />}
 
-      <View style={styles.inner}>
+      <View style={[styles.inner, {
+        paddingTop: isMobile ? 48 : 64,
+        paddingHorizontal: isMobile ? 16 : 28,
+      }]}>
         {/* Eyebrow */}
         <Animated.View style={[styles.eyebrow, { opacity: eyebrow.opacity, transform: eyebrow.transform }]}>
           <View style={styles.eline} />
@@ -120,7 +133,11 @@ export default function WhyChooseUs() {
         </Animated.View>
 
         {/* Headline */}
-        <Animated.Text style={[styles.headline, { opacity: headline.opacity, transform: headline.transform }]}>
+        <Animated.Text style={[styles.headline, {
+          fontSize: isMobile ? 38 : width < 960 ? 52 : 72,
+          lineHeight: isMobile ? 38 : width < 960 ? 52 : 68,
+          opacity: headline.opacity, transform: headline.transform
+        }]}>
           The <Text style={styles.headlineGold}>S&P{'\n'}Advantage</Text>
         </Animated.Text>
 
@@ -137,10 +154,15 @@ export default function WhyChooseUs() {
         </View>
 
         {/* Strip */}
-        <Animated.View style={[styles.strip, { opacity: strip.opacity, transform: strip.transform }]}>
+        <Animated.View style={[styles.strip, {
+          flexDirection: isMobile ? 'column' : 'row',
+          paddingVertical: isMobile ? 12 : 16,
+          gap: isMobile ? 8 : 0,
+          opacity: strip.opacity, transform: strip.transform,
+        }]}>
           {['ACRA Registered','BCA Aligned','MOM Compliant','Singapore'].map((t, i) => (
             <React.Fragment key={i}>
-              {i > 0 && <View style={styles.sdot} />}
+              {i > 0 && !isMobile && <View style={styles.sdot} />}
               <Text style={styles.stxt}>{t}</Text>
             </React.Fragment>
           ))}
@@ -203,25 +225,23 @@ const styles = StyleSheet.create({
   },
   inner: {
     position: 'relative', zIndex: 1,
-    paddingTop: isMobile ? 56 : 72,
-    paddingHorizontal: isMobile ? 20 : 32,
   },
 
-  eyebrow: { flexDirection:'row', alignItems:'center', justifyContent:'center', marginBottom:10 },
+  eyebrow: { flexDirection:'row', alignItems:'center', justifyContent:'center', marginBottom:8 },
   eline:   { width:36, height:1, backgroundColor: C.gold },
   etxt:    { color: C.gold, fontSize:9, fontWeight:'700', letterSpacing:3.5, textTransform:'uppercase',
              marginHorizontal:14, fontFamily: Platform.OS==='web' ? "'JetBrains Mono',monospace" : 'monospace' },
 
   headline: {
     fontFamily: Platform.OS==='web' ? "'Cormorant Garamond',Georgia,serif" : 'serif',
-    fontSize: isMobile ? 42 : 72, fontWeight:'700', color:'#fff',
-    textAlign:'center', lineHeight: isMobile ? 40 : 68, letterSpacing:-2, marginBottom:0,
+    fontWeight:'700', color:'#fff',
+    textAlign:'center', letterSpacing:-2, marginBottom:0,
   },
   headlineGold: { color: C.gold, fontStyle:'italic' },
 
   subline: {
     fontSize:11.5, color: C.muted, textAlign:'center', lineHeight:22,
-    maxWidth:420, alignSelf:'center', marginBottom:60,
+    maxWidth:420, alignSelf:'center', marginBottom:48,
     fontFamily: Platform.OS==='web' ? "'JetBrains Mono',monospace" : 'monospace',
   },
 
@@ -235,35 +255,35 @@ const styles = StyleSheet.create({
     backgroundColor: C.gold, transformOrigin:'left center',
   },
   cornerTL: {
-    position:'absolute', top:12, left:12, width:14, height:14,
+    position:'absolute', top:10, left:10, width:12, height:12,
     borderTopWidth:1, borderLeftWidth:1, borderColor:'rgba(201,162,39,0.5)',
   },
   cornerBR: {
-    position:'absolute', bottom:12, right:12, width:14, height:14,
+    position:'absolute', bottom:10, right:10, width:12, height:12,
     borderBottomWidth:1, borderRightWidth:1, borderColor:'rgba(201,162,39,0.5)',
   },
-  cardInner: { paddingVertical:36, paddingHorizontal:30 },
+  cardInner: {},
 
   num: {
     fontFamily: Platform.OS==='web' ? "'Cormorant Garamond',Georgia,serif" : 'serif',
-    fontSize:72, fontWeight:'700', lineHeight:72, letterSpacing:-4,
-    marginBottom:8,
+    fontWeight:'700', letterSpacing:-4,
+    marginBottom:6,
   },
   cardTitle: {
     fontFamily: Platform.OS==='web' ? "'JetBrains Mono',monospace" : 'monospace',
-    fontSize:11.5, fontWeight:'700', letterSpacing:.8, textTransform:'uppercase', marginBottom:10,
+    fontSize:11.5, fontWeight:'700', letterSpacing:.8, textTransform:'uppercase', marginBottom:8,
   },
-  bar: { height:1, backgroundColor: C.gold, marginBottom:14 },
+  bar: { height:1, backgroundColor: C.gold, marginBottom:12 },
   cardDesc: {
     fontSize:11.5, color: C.muted, lineHeight:22,
     fontFamily: Platform.OS==='web' ? "'JetBrains Mono',monospace" : 'monospace',
   },
 
   strip: {
-    flexDirection:'row', alignItems:'center', justifyContent:'center',
+    alignItems:'center', justifyContent:'center',
     borderTopWidth:1, borderTopColor:'rgba(201,162,39,0.1)',
     backgroundColor:'rgba(201,162,39,0.025)',
-    paddingVertical:16, paddingHorizontal:24,
+    paddingHorizontal:20,
   },
   sdot: { width:3, height:3, borderRadius:2, backgroundColor: C.gold, opacity:.4, marginHorizontal:18 },
   stxt: {

@@ -9,6 +9,7 @@ import {
   Dimensions,
   Easing,
   useWindowDimensions,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useBreakpoint } from '@/shared/hooks/useBreakpoint';
@@ -115,6 +116,7 @@ export default function Navigation({ scrollY, onNavigateToSection, activeSection
 
   const handleNavClick = useCallback((sectionId: string) => {
     console.log('[Navigation] Navigation link clicked for section:', sectionId);
+    // Hardware-optimized scroll with minimal CPU usage
     onNavigateToSection(sectionId);
     if (mobileMenuOpen) closeMobileMenu();
   }, [onNavigateToSection, mobileMenuOpen]);

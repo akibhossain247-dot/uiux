@@ -1,8 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions, Platform } from 'react-native';
-
-const { width } = Dimensions.get('window');
-const isMobile = width < 768;
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { useResponsive } from '@/shared/hooks/useResponsive';
 
 const colors = {
   gold: '#C9A227',
@@ -22,8 +20,11 @@ const testimonials = [
 ];
 
 export default function TestimonialsSection() {
+  const responsive = useResponsive();
+  const { isMobile, margin } = responsive;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingVertical: isMobile ? 48 : 88, paddingHorizontal: margin }]}>
       <View style={styles.inner}>
         {/* Section Header */}
         <View style={[styles.header, isMobile && styles.headerCenter]}>
@@ -41,7 +42,7 @@ export default function TestimonialsSection() {
         {/* Testimonials Scroll */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {[...testimonials, ...testimonials].map((testi, index) => (
-            <View key={index} style={styles.card}>
+            <View key={index} style={[styles.card, { padding: isMobile ? 18 : 24 }]}>
               <View style={styles.stars}>
                 {'★★★★★'.split('').map((star, i) => (
                   <Text key={i} style={styles.star}>{star}</Text>
@@ -68,11 +69,10 @@ export default function TestimonialsSection() {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.navy2,
-    paddingVertical: isMobile ? 72 : 140,
-    paddingHorizontal: isMobile ? 20 : 88,
+    position: 'relative',
   },
   inner: { maxWidth: 1320, marginHorizontal: 'auto' },
-  header: { marginBottom: 64 },
+  header: { marginBottom: 36 },
   headerCenter: { alignItems: 'center' },
   label: {
     flexDirection: 'row',
@@ -91,29 +91,28 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: isMobile ? 30 : 58,
+    fontSize: Platform.OS === 'web' ? 58 : 36,
     fontWeight: '700',
     color: colors.white,
     marginBottom: 14,
   },
-  description: { fontSize: 15.5, color: colors.muted, lineHeight: 28, maxWidth: 560 },
+  description: { fontSize: 14.5, color: colors.muted, lineHeight: 24, maxWidth: 560 },
   scroll: {
     flexDirection: 'row',
-    gap: 18,
+    gap: 16,
     paddingRight: 20,
   },
   card: {
     backgroundColor: 'rgba(255,255,255,0.025)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 18,
-    padding: 26,
-    minWidth: 300,
-    maxWidth: 300,
+    borderRadius: 12,
+    minWidth: 280,
+    maxWidth: 280,
   },
   stars: { flexDirection: 'row', gap: 3, marginBottom: 14 },
   star: { fontSize: 12, color: colors.goldLt },
-  text: { fontSize: 13.5, color: colors.text, lineHeight: 28, marginBottom: 18, fontStyle: 'italic' },
+  text: { fontSize: 13.5, color: colors.text, lineHeight: 24, marginBottom: 18, fontStyle: 'italic' },
   author: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: {
     width: 36,

@@ -1,9 +1,6 @@
 import React, { useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, Platform, TouchableOpacity, Animated } from 'react-native';
-
-const { width, height } = Dimensions.get('window');
-const isMobile = width < 768;
-const isTablet = width >= 768 && width < 1200;
+import { View, Text, StyleSheet, Platform, TouchableOpacity, Animated, useWindowDimensions } from 'react-native';
+import { useResponsive } from '@/shared/hooks/useResponsive';
 
 const colors = {
   gold: '#C9A227',
@@ -24,6 +21,11 @@ const colors = {
  * - Rich visual hierarchy
  */
 export default function PremiumFooterSection() {
+  const responsive = useResponsive();
+  const { width } = responsive;
+  const isMobile = width < 768;
+  const isTablet = width >= 768 && width < 1200;
+
   const glowPulse = useRef(new Animated.Value(0)).current;
   const lineAnim = useRef(new Animated.Value(0)).current;
 
@@ -62,6 +64,61 @@ export default function PremiumFooterSection() {
     outputRange: ['0%', '100%'],
   });
 
+  const colWidth = isMobile ? '100%' : isTablet ? '46%' : '22%';
+  const colStyle = [styles.column, { width: colWidth }];
+
+  const logoSectionStyle = [
+    styles.logoSection,
+    isMobile && ({ justifyContent: 'center' } as const)
+  ];
+  const descriptionStyle = [
+    styles.description,
+    isMobile && ({ textAlign: 'center' } as const)
+  ];
+  const uenBadgeStyle = [
+    styles.uenBadge,
+    isMobile && ({ justifyContent: 'center' } as const)
+  ];
+  const socialLabelStyle = [
+    styles.socialLabel,
+    isMobile && ({ textAlign: 'center' } as const)
+  ];
+  const socialStyle = [
+    styles.social,
+    isMobile && ({ justifyContent: 'center' } as const)
+  ];
+
+  const columnHeaderStyle = [
+    styles.columnHeader,
+    isMobile && ({ marginBottom: 12 } as const)
+  ];
+
+  const linkItemStyle = [
+    styles.linkItem,
+    isMobile && ({ marginBottom: 8 } as const)
+  ];
+
+  const bottomContentStyle = [
+    styles.bottomContent,
+    isMobile && ({ flexDirection: 'column', alignItems: 'center', rowGap: 12 } as const)
+  ];
+  const copyrightStyle = [
+    styles.copyright,
+    isMobile && ({ justifyContent: 'center', width: '100%', flexWrap: 'wrap' } as const)
+  ];
+  const copyStyle = [
+    styles.copy,
+    isMobile && ({ textAlign: 'center', lineHeight: 18 } as const)
+  ];
+  const legalStyle = [
+    styles.legal,
+    isMobile && ({ justifyContent: 'center', width: '100%', marginTop: 8 } as const)
+  ];
+  const legalDividerStyle = [
+    styles.legalDivider,
+    isMobile && ({ marginHorizontal: 8 } as const)
+  ];
+
   return (
     <View style={styles.container}>
       {/* Animated Background Layer */}
@@ -81,11 +138,14 @@ export default function PremiumFooterSection() {
       </View>
 
       {/* Main Footer Content */}
-      <View style={styles.main}>
-        <View style={[styles.grid, isMobile && styles.gridMobile, isTablet && styles.gridTablet]}>
+      <View style={[styles.main, {
+        paddingVertical: isMobile ? 44 : 72,
+        paddingHorizontal: isMobile ? 16 : 52,
+      }]}>
+        <View style={styles.grid}>
           {/* Column 1 - About */}
-          <View style={styles.column}>
-            <View style={styles.logoSection}>
+          <View style={colStyle}>
+            <View style={logoSectionStyle}>
               <View style={styles.logoIconWrapper}>
                 <View style={styles.logoGlow} />
                 <View style={styles.logoIcon}>
@@ -95,18 +155,18 @@ export default function PremiumFooterSection() {
               <Text style={styles.logoName}>S&P Group</Text>
             </View>
             <View style={styles.descriptionBox}>
-              <Text style={styles.description}>
+              <Text style={descriptionStyle}>
                 S&P Group of Companies Pte. Ltd. — Singapore's trusted partner in construction and management consultancy.
               </Text>
-              <View style={styles.uenBadge}>
+              <View style={uenBadgeStyle}>
                 <Text style={styles.uenText}>UEN: 202445619R</Text>
                 <View style={styles.uenDot} />
                 <Text style={styles.uenText}>ACRA Registered</Text>
               </View>
             </View>
             <View style={styles.socialSection}>
-              <Text style={styles.socialLabel}>Connect With Us</Text>
-              <View style={styles.social}>
+              <Text style={socialLabelStyle}>Connect With Us</Text>
+              <View style={socialStyle}>
                 {['in', '✉', '📞'].map((icon, i) => (
                   <TouchableOpacity key={i} style={styles.socialBtn} activeOpacity={0.8}>
                     <View style={styles.socialBtnInner}>
@@ -119,14 +179,14 @@ export default function PremiumFooterSection() {
           </View>
 
           {/* Column 2 - Company */}
-          <View style={styles.column}>
-            <View style={styles.columnHeader}>
+          <View style={colStyle}>
+            <View style={columnHeaderStyle}>
               <View style={styles.columnAccent} />
               <Text style={styles.columnTitle}>Company</Text>
             </View>
             <View style={styles.links}>
               {['About Us', 'Leadership', 'Our Journey', 'Why S&P Group', 'Careers'].map((link, i) => (
-                <TouchableOpacity key={i} style={styles.linkItem}>
+                <TouchableOpacity key={i} style={linkItemStyle}>
                   <View style={styles.linkArrow}>
                     <Text style={styles.linkArrowText}>›</Text>
                   </View>
@@ -137,14 +197,14 @@ export default function PremiumFooterSection() {
           </View>
 
           {/* Column 3 - Services */}
-          <View style={styles.column}>
-            <View style={styles.columnHeader}>
+          <View style={colStyle}>
+            <View style={columnHeaderStyle}>
               <View style={styles.columnAccent} />
               <Text style={styles.columnTitle}>Services</Text>
             </View>
             <View style={styles.links}>
               {['Construction', 'Major Upgrading', 'A&A Works', 'Consultancy', 'Project Management'].map((link, i) => (
-                <TouchableOpacity key={i} style={styles.linkItem}>
+                <TouchableOpacity key={i} style={linkItemStyle}>
                   <View style={styles.linkArrow}>
                     <Text style={styles.linkArrowText}>›</Text>
                   </View>
@@ -155,14 +215,14 @@ export default function PremiumFooterSection() {
           </View>
 
           {/* Column 4 - Quick Links */}
-          <View style={styles.column}>
-            <View style={styles.columnHeader}>
+          <View style={colStyle}>
+            <View style={columnHeaderStyle}>
               <View style={styles.columnAccent} />
               <Text style={styles.columnTitle}>Quick Links</Text>
             </View>
             <View style={styles.links}>
               {['Contact Us', 'ACRA Registration', 'Staff Portal', 'Privacy Policy', 'Terms of Service'].map((link, i) => (
-                <TouchableOpacity key={i} style={styles.linkItem}>
+                <TouchableOpacity key={i} style={linkItemStyle}>
                   <View style={styles.linkArrow}>
                     <Text style={styles.linkArrowText}>›</Text>
                   </View>
@@ -175,21 +235,23 @@ export default function PremiumFooterSection() {
       </View>
 
       {/* Bottom Bar */}
-      <View style={styles.bottomBar}>
-        <View style={styles.bottomContent}>
-          <View style={styles.copyright}>
+      <View style={[styles.bottomBar, {
+        paddingHorizontal: isMobile ? 16 : 52,
+      }]}>
+        <View style={bottomContentStyle}>
+          <View style={copyrightStyle}>
             <View style={styles.copyrightIcon}>
               <Text style={styles.copyrightIconText}>©</Text>
             </View>
-            <Text style={styles.copy}>
+            <Text style={copyStyle}>
               2024–2026 S&P Group of Companies Pte. Ltd. · UEN 202445619R
             </Text>
           </View>
-          <View style={styles.legal}>
+          <View style={legalStyle}>
             {['Privacy Policy', 'Terms of Service', 'Cookie Policy'].map((link, i) => (
               <TouchableOpacity key={i} style={styles.legalLinkItem}>
                 <Text style={styles.legalLink}>{link}</Text>
-                {i < 2 && <View style={styles.legalDivider} />}
+                {i < 2 && <View style={legalDividerStyle} />}
               </TouchableOpacity>
             ))}
           </View>
@@ -221,6 +283,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    overflow: 'hidden',
   },
   glowOrb1: {
     position: 'absolute',
@@ -287,20 +350,20 @@ const styles = StyleSheet.create({
   main: {
     position: 'relative',
     zIndex: 1,
-    paddingVertical: isMobile ? 52 : 80,
-    paddingHorizontal: isMobile ? 20 : 60,
   },
   grid: {
     maxWidth: 1300,
-    marginHorizontal: 'auto',
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 32,
   },
   gridMobile: { flexDirection: 'column' },
   gridTablet: { flexWrap: 'wrap' },
   column: {
-    flex: 1,
-    marginHorizontal: isMobile ? 0 : 20,
-    marginBottom: isMobile ? 40 : 0,
+    // Allows column to wrap dynamically governed by colStyle width
   },
 
   // Logo Section
@@ -315,30 +378,30 @@ const styles = StyleSheet.create({
   },
   logoGlow: {
     position: 'absolute',
-    top: -5,
-    left: -5,
-    right: -5,
-    bottom: -5,
+    top: -3,
+    left: -3,
+    right: -3,
+    bottom: -3,
     backgroundColor: 'rgba(201, 162, 39, 0.2)',
-    borderRadius: 14,
+    borderRadius: 10,
   },
   logoIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 8,
     backgroundColor: colors.gold,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   logoIconText: {
-    fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
-    fontSize: 15,
+    fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : (Platform.OS === 'ios' ? 'Georgia' : 'serif'),
+    fontSize: 14,
     fontWeight: '700',
     color: colors.navy,
   },
   logoName: {
-    fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : 'serif',
+    fontFamily: Platform.OS === 'web' ? "'Cormorant Garamond', Georgia, serif" : (Platform.OS === 'ios' ? 'Georgia' : 'serif'),
     fontSize: 20,
     fontWeight: '700',
     color: colors.white,
@@ -357,7 +420,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   uenText: {
-    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : 'monospace',
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
     fontSize: 10,
     color: colors.gold,
     fontWeight: '600',
@@ -373,7 +436,7 @@ const styles = StyleSheet.create({
   // Social Section
   socialSection: {},
   socialLabel: {
-    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : 'monospace',
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
     fontSize: 10,
     fontWeight: '600',
     color: colors.muted,
@@ -390,7 +453,7 @@ const styles = StyleSheet.create({
   socialBtnInner: {
     width: 38,
     height: 38,
-    borderRadius: 10,
+    borderRadius: 8,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -417,7 +480,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   columnTitle: {
-    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : 'monospace',
+    fontFamily: Platform.OS === 'web' ? "'JetBrains Mono', monospace" : (Platform.OS === 'ios' ? 'Courier' : 'monospace'),
     fontSize: 11,
     fontWeight: '700',
     color: colors.gold,
@@ -456,8 +519,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.05)',
-    paddingVertical: 24,
-    paddingHorizontal: isMobile ? 20 : 60,
+    paddingVertical: 20,
   },
   bottomContent: {
     maxWidth: 1300,
@@ -471,7 +533,6 @@ const styles = StyleSheet.create({
   copyright: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: isMobile ? 16 : 0,
   },
   copyrightIcon: {
     width: 24,
@@ -494,6 +555,8 @@ const styles = StyleSheet.create({
   legal: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
   },
   legalLinkItem: {
     flexDirection: 'row',

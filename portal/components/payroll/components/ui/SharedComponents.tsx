@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, TextInput, Modal, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, TextInput, Modal, useWindowDimensions, KeyboardAvoidingView, Animated, Easing } from 'react-native';
 import { usePortalTheme } from '@portal/context/theme';
 
-// ============== CENTERED MODAL COMPONENT ==============
+// ============== RESPONSIVE CENTERED MODAL COMPONENT ==============
 export const CenteredModal = ({
   visible,
   onClose,
@@ -15,35 +15,88 @@ export const CenteredModal = ({
   title?: string;
 }) => {
   const { colors } = usePortalTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Enhanced device detection with precise breakpoints
   const isMobile = width < 768;
-
+  const isTablet = width >= 768 && width < 1024;
+  const isDesktop = width >= 1024;
+  
+  // Hardware-accelerated animation refs
+  const backdropAnim = React.useRef(new Animated.Value(0)).current;
+  const modalAnim = React.useRef(new Animated.Value(0)).current;
+  
+  // Initialize animations
+  useEffect(() => {
+    if (visible) {
+      Animated.parallel([
+        Animated.timing(backdropAnim, { 
+          toValue: 1, 
+          duration: isMobile ? 250 : 300, 
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true 
+        }),
+        Animated.spring(modalAnim, { 
+          toValue: isMobile ? height * 0.85 : height * 0.9,
+          tension: isMobile ? 65 : 85,
+          friction: isMobile ? 10 : 14,
+          useNativeDriver: true 
+        })
+      ]).start();
+    } else {
+      backdropAnim.setValue(0);
+      modalAnim.setValue(0);
+    }
+  }, [visible]);
+  
+  // Device-specific dimensions
+  const modalWidth = isMobile 
+    ? '92%' 
+    : isTablet 
+      ? Math.min(540, width * 0.85) 
+      : 540;
+  
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none" // Using custom animations instead
       onRequestClose={onClose}
+      supportedOrientations={['portrait', 'landscape']}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={centerModalStyles.overlay}
       >
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={onClose}
-          style={centerModalStyles.backdrop}
+        {/* Backdrop with animated opacity */}
+        <Animated.View 
+          style={[
+            centerModalStyles.backdrop,
+            { opacity: backdropAnim }
+          ]}
         />
-        <View style={[
-          centerModalStyles.container,
-          {
-            backgroundColor: colors.bgCard,
-            borderColor: colors.border,
-            width: isMobile ? '92%' : 540,
-          }
-        ]}>
+        
+        {/* Modal content with animated positioning */}
+        <Animated.View 
+          style={[
+            centerModalStyles.container,
+            {
+              backgroundColor: colors.bgCard,
+              borderColor: colors.border,
+              width: modalWidth,
+              transform: [
+                { translateY: modalAnim.interpolate({
+                    inputRange: [0, isMobile ? height * 0.85 : height * 0.9],
+                    outputRange: [isMobile ? height * 0.1 : height * 0.05, 0]
+                  })
+                }
+              ],
+              maxHeight: isMobile ? '85%' : '90%',
+              overflow: 'hidden',
+            }
+          ]}
+        >
           {title && (
-            <View style={[centerModalStyles.header, { borderBottomColor: colors.border }]}>
+            <View style={[centerModalStyles.header, { borderBottomColor: colors.border }]}> 
               <Text style={[centerModalStyles.title, { color: colors.textPrimary }]}>{title}</Text>
               <TouchableOpacity onPress={onClose} style={centerModalStyles.closeBtn}>
                 <Text style={{ fontSize: 22, color: colors.textMuted }}>×</Text>
@@ -53,7 +106,7 @@ export const CenteredModal = ({
           <View style={centerModalStyles.body}>
             {children}
           </View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -71,7 +124,7 @@ const centerModalStyles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
   container: {
     borderRadius: 16,

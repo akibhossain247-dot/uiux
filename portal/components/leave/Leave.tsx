@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePortalStore } from '@portal/context/PortalState';
 import { usePortalTheme } from '@portal/context/theme';
+import { BP, useBreakpoint } from '@portal/components/ui/DesignSystem';
 import Admin from './admin/Admin';
 import Approvals from './approvals/Approvals';
 import Balances from './balances/Balances';
@@ -38,8 +39,8 @@ function normalizeRole(role?: string): LeaveRole {
 
 export default function Leave() {
   const state = usePortalStore();
-  const { colors, typography, radiusSm, shadows, isDark } = usePortalTheme();
-  const { width } = useWindowDimensions();
+  const { colors, typography, spacing, radius, radiusSm, radiusXs, shadows, isDark } = usePortalTheme();
+  const { isPhone, isTablet, isDesktop } = useBreakpoint();
   const activeTab = normalizeTab(state.activeTab);
   const role = normalizeRole(state.user?.role);
   const currentEmployee = EMPLOYEES.find(employee => employee.name === state.user?.name) || EMPLOYEES[0];
@@ -63,7 +64,84 @@ export default function Leave() {
   const gradient = isDark
     ? (['rgba(13,22,39,0.98)', 'rgba(18,32,56,0.94)', 'rgba(9,15,27,0.98)'] as const)
     : (['#FFFFFF', '#FAF7F0', '#FFFFFF'] as const);
-  const compactTabs = width < 780;
+  const compactTabs = isPhone;
+
+  const styles = useMemo(() => StyleSheet.create({
+    screen: {
+      flex: 1,
+      gap: spacing.base,
+    },
+    header: {
+      minHeight: 72,
+      borderWidth: 1,
+      padding: spacing.base,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.base,
+    },
+    headerCopy: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.base,
+    },
+    iconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: radiusSm,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    titleCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    title: {
+      fontSize: 21,
+      fontWeight: '900',
+    },
+    subtitle: {
+      marginTop: 3,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    roleBadge: {
+      borderWidth: 1,
+      borderRadius: radius,
+      paddingHorizontal: spacing.tight,
+      paddingVertical: spacing.tight / 2,
+    },
+    roleText: {
+      fontSize: 10,
+      fontWeight: '900',
+      textTransform: 'uppercase',
+    },
+    tabs: {
+      flexDirection: 'row',
+      gap: spacing.tight,
+    },
+    tab: {
+      minHeight: 38,
+      minWidth: 108,
+      borderWidth: 1,
+      paddingHorizontal: spacing.base,
+      paddingVertical: spacing.tight,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.tight,
+    },
+    tabText: {
+      fontSize: 12,
+      fontWeight: '900',
+    },
+    body: {
+      flex: 1,
+      paddingBottom: spacing.base,
+    },
+  }), [colors, typography, spacing, radius, radiusSm, radiusXs, shadows]);
 
   const addAudit = (action: string, reason: string) => {
     setAuditEvents(prev => [
@@ -151,7 +229,7 @@ export default function Leave() {
         </View>
       </LinearGradient>
 
-<View style={[styles.tabs, { flexWrap: compactTabs ? 'wrap' : 'nowrap', justifyContent: compactTabs ? 'center' : 'flex-start' }]}> 
+      <View style={[styles.tabs, { flexWrap: compactTabs ? 'wrap' : 'nowrap', justifyContent: compactTabs ? 'center' : 'flex-start' }]}> 
         {visibleTabs.map(tab => {
           const selected = selectedTab === tab.id;
           return (
@@ -187,80 +265,3 @@ export default function Leave() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    gap: 10,
-  },
-  header: {
-    minHeight: 72,
-    borderWidth: 1,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  headerCopy: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: '900',
-  },
-  subtitle: {
-    marginTop: 3,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  roleBadge: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  roleText: {
-    fontSize: 10,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
-  tabs: {
-    flexDirection: 'row',
-    gap: 7,
-  },
-  tab: {
-    minHeight: 38,
-    minWidth: 108,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  tabText: {
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  body: {
-    flex: 1,
-    paddingBottom: 12,
-  },
-});
